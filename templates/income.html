@@ -1,0 +1,394 @@
+{% extends "base.html" %}
+{% block title %}Personal Finance — Income{% endblock %}
+{% block breadcrumb %}Income{% endblock %}
+
+{% block head_scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* :root{
+    --inc-green: #34d399;      
+    --inc-green-600: #10b981;
+  } */
+  :root{
+    --inc-green: #00ad73;      /* same as the bar color */
+    --inc-green-600: #34d399;  /* a touch darker for the gradient */
+  }
+
+  /* “Total Income” gradient KPI */
+  .kpi-hero{
+    background: linear-gradient(135deg, var(--inc-green), var(--inc-green-600));
+    color:#fff; border-radius: 16px; padding: 18px;
+    border:1px solid rgba(255,255,255,.15); box-shadow: var(--shadow);
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+  }
+
+  .hero h1{ font-size:34px; margin:0 0 6px; font-weight:800; }
+  .hero p{ color:var(--muted); margin:0; }
+
+  /* Top-right action buttons */
+  .toolbar{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+  .kpi-left .label{ font-weight:700; opacity:.95; }
+  .kpi-left .stat{ font-size:42px; font-weight:900; letter-spacing:.2px; margin-top:4px; }
+  .kpi-left .delta{ margin-top:8px; display:inline-flex; align-items:center; gap:8px;
+    padding:6px 10px; border-radius:999px; background:rgba(255,255,255,.16); font-weight:700; }
+  .kpi-ic{ width:64px; height:64px; border-radius:16px; background: rgba(52,211,153,.18);
+    display:grid; place-items:center; font-size:26px; }
+
+  /* Green button variant */
+  .btn.green{ background: var(--inc-green); color:#fff; }
+  .btn.green:hover{ filter: saturate(1.05) brightness(.98); }
+  
+  /* Stack the two cards vertically on the Income page */
+  .grid-2{ display:grid; grid-template-columns:1fr; gap:14px; }
+  /* @media(max-width:960px){ .grid-2{ grid-template-columns:1fr; } } */
+
+  .input{ height:var(--control-h); border-radius:12px; border:1px solid var(--border); background:#fff; padding:0 12px; }
+
+  /* Table look */
+  .badge.green{ background:#ecfdf5; color:#065f46; border-color:#bbf7d0 }
+  .amt.pos{ color:#16a34a; font-weight:800; }
+  .actions{ display:flex; gap:8px; justify-content:flex-end; }
+  .icon-btn{ width:34px; height:34px; display:inline-flex; align-items:center; justify-content:center;
+    border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer; }
+  .icon-btn.danger{ color:#b91c1c; border-color:#fecaca; background:#fff5f5; }
+  .empty-state{ color:var(--muted); padding:6px 0; }
+
+  /* Modal (matching your Expenses modal) */
+  .modal-backdrop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    padding:24px;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);z-index:1000}
+  .modal-backdrop.open{display:flex}
+  .modal{width:min(920px,96vw);max-height:85vh;background:#fff;border:1px solid var(--border);
+    border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+  .modal header{height:56px;min-height:56px;padding:12px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:space-between;background:#fff}
+  .modal .body{flex:1 1 auto;overflow:auto;max-height:calc(85vh - 56px - 88px);padding:12px;background:#fff}
+  .modal footer{padding:20px 12px 12px;border-top:1px solid var(--border);background:#fff;min-height:88px}
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="hero" style="margin:8px 0 14px;">
+  <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+    <div>
+      <h1>Income</h1>
+      <p>Track all your income sources</p>
+    </div>
+    <div class="toolbar">
+      <button id="incExport" class="btn ghost">
+        <!-- download icon -->
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.59l3.3-3.3 1.4 1.42L12 17.41l-4.7-4.7 1.4-1.42 3.3 3.3V3h2zM5 19h14v2H5z"/></svg>
+        Export
+      </button>
+      <button class="btn green" type="button" data-open-inc>
+        <!-- plus icon -->
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z"/></svg>
+        Add Income
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="kpi-hero card" aria-label="Total income this month">
+  <div class="kpi-left">
+    <div class="label">Total Income (This Month)</div>
+    <div class="stat" id="kpiInc">KD 0.000</div>
+    <div class="delta" id="kpiIncDelta">—</div>
+  </div>
+  <div class="kpi-ic" aria-hidden="true">📈</div>
+</section>
+
+<div class="grid-2" style="margin-top:14px; grid-template-columns:1fr;">
+  <section class="card">
+    <h2>Income Overview — Last 6 Months</h2>
+    <div id="inc6-empty" class="empty-state" hidden>No income recorded yet.</div>
+    <canvas id="inc6Chart" height="80" aria-label="Income by month (last 6)" role="img"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>Income Sources</h2>
+    <div class="toolbar" style="margin-bottom:10px;">
+      <input id="q" class="input" type="text" placeholder="Search income…" />
+      <select id="range" class="input">
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+        <option value="365">Last 12 months</option>
+        <option value="all">All time</option>
+      </select>
+      <button class="btn green" type="button" data-open-inc>+ Add Income</button>
+    </div>
+
+    <div class="table-wrap">
+      <table id="incTable">
+        <thead>
+          <tr>
+            <th style="width:120px;">Date</th>
+            <th>Description</th>
+            <th style="width:160px;">Category</th>
+            <th class="right" style="width:160px;">Amount (KWD)</th>
+            <th class="right" style="width:84px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Add Income Modal -->
+<div class="modal-backdrop" id="incBackdrop" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="incTitle">
+    <header>
+      <h3 id="incTitle" style="margin:0">Add Income</h3>
+      <button id="incClose" class="btn ghost">Close</button>
+    </header>
+    <div class="body">
+      <form id="incForm" class="form" novalidate>
+        <input type="hidden" name="force" value="0" />
+        <div class="row-3">
+          <label>Date <input type="date" name="date" required /></label>
+          <label>Source
+            <input name="source" list="income-sources" placeholder="Employment, Freelance…" />
+          </label>
+          <label>Amount (KD) <input type="number" name="amount_kd" step="0.001" min="0" required /></label>
+        </div>
+        <label>Description <textarea name="name" placeholder="E.g., January salary" required></textarea></label>
+        <div id="incErr" class="err" style="display:none; color:#991b1b;"></div>
+      </form>
+    </div>
+    <footer>
+      <div style="display:flex; gap:10px; align-items:center; justify-content:flex-end; flex-wrap:wrap;">
+        <button id="incCancel" class="btn ghost">Cancel</button>
+        <button id="incSubmit" class="btn primary">Add Income</button>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- Autocomplete from existing income categories -->
+<datalist id="income-sources"></datalist>
+{% endblock %}
+
+{% block body_scripts %}
+<script>
+(function(){
+  /* -------- utilities -------- */
+  const $ = (id)=>document.getElementById(id);
+  const esc = (s)=>String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m]));
+  const fmt = (n)=> (Number(n)||0).toFixed(3);
+  const monthKey = (d)=> `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  const firstOfMonth = (ym)=> new Date(Number(ym.slice(0,4)), Number(ym.slice(5))-1, 1);
+  const prevMonth = (ym)=> monthKey(new Date(firstOfMonth(ym).setMonth(firstOfMonth(ym).getMonth()-1)));
+  const nowYM = monthKey(new Date());
+  const isIncome = (cat) => /^income(?::|$)/i.test(String(cat||'').trim());   // supports "Income" & "Income: X"
+
+  let all=[], incRows=[], inc6Chart=null;
+
+  async function loadAll(){
+    const res = await fetch('/api/transactions', { headers:{Accept:'application/json'} });
+    if(!res.ok) throw new Error('Failed to load');
+    all = await res.json();
+    incRows = all.filter(t => isIncome(t.category));
+  }
+
+  function totalsByMonth(rows){
+    const map={};  // ym -> sum
+    for(const t of rows){
+      const ym = (t.date||'').slice(0,7); if(!ym) continue;
+      map[ym] = (map[ym]||0) + (+t.amount_kd||0);
+    }
+    const keys = Object.keys(map).sort();
+    return { keys, values: keys.map(k=>map[k]) };
+  }
+
+  function incomeDelta(currYM){
+    const {keys, values} = totalsByMonth(incRows);
+    const i = keys.indexOf(currYM);
+    const curr = i>=0 ? values[i] : 0;
+    const prev = i>0 ? values[i-1] : 0;
+    if (prev === 0 && curr > 0) return { curr, prev, pct: Infinity };
+    if (prev === 0) return { curr, prev, pct: 0 };
+    return { curr, prev, pct: ((curr-prev)/prev)*100 };
+  }
+
+  function drawKPI(){
+    const { curr, pct } = incomeDelta(nowYM);
+    $('kpiInc').textContent = `KD ${fmt(curr)}`;
+    if (!isFinite(pct)) {
+      $('kpiIncDelta').textContent = '↑ new since last month';
+    } else {
+      const up = pct>=0;
+      $('kpiIncDelta').textContent = `${up?'↑':'↓'} ${Math.abs(pct).toFixed(1)}% from last month`;
+    }
+  }
+  const INC_GREEN = '#34d399';
+
+  function drawInc6(){
+    const {keys, values} = totalsByMonth(incRows);
+    const n=keys.length, labels = keys.slice(Math.max(0,n-6)), vals = values.slice(Math.max(0,n-6));
+    if (inc6Chart) { try{inc6Chart.destroy()}catch(e){} }
+    $('inc6-empty').hidden = vals.length > 0;
+    if (!vals.length) return;
+    inc6Chart = new Chart($('inc6Chart'), {
+      type:'bar',
+      data:{ labels, datasets:[{ label:'KD', data:vals, borderWidth:0, borderRadius:8, backgroundColor:INC_GREEN }] },
+      options:{ responsive:true, plugins:{ legend:{display:false} }, scales:{ y:{ beginAtZero:true } } }
+    });
+  }
+
+  function parseSource(cat){
+    // "Income: Freelance" -> "Freelance"; "Income" -> "(General)"
+    const m = String(cat||'').match(/^income(?::\s*(.+))?$/i);
+    return m ? (m[1] ? m[1] : '(General)') : '';
+  }
+
+  function fillSourcesDatalist(){
+    const dl = $('income-sources'); if (!dl) return;
+    const set = new Set(incRows.map(r => parseSource(r.category)).filter(Boolean));
+    dl.innerHTML = Array.from(set).map(s=>`<option value="${esc(s)}"></option>`).join('');
+  }
+
+  function fillTable(){
+    const q = ($('q')?.value || '').trim().toLowerCase();
+    const range = ($('range')?.value || '30');
+    let from = null;
+    if (range !== 'all'){
+      const d = new Date(); d.setDate(d.getDate() - Number(range)); from = d.toISOString().slice(0,10);
+    }
+    const rows = incRows
+      .filter(t=>{
+        const okQ = !q || (t.name||'').toLowerCase().includes(q) || (t.category||'').toLowerCase().includes(q);
+        const okD = !from || (t.date||'') >= from;
+        return okQ && okD;
+      })
+      .sort((a,b)=> b.date.localeCompare(a.date));
+
+    const tb = document.querySelector('#incTable tbody'); if(!tb) return;
+    tb.innerHTML = '';
+    if (!rows.length){
+      tb.innerHTML = '<tr><td colspan="5"><div class="empty-state">No income records.</div></td></tr>';
+      return;
+    }
+    const html = rows.slice(0, 50).map(t=>{
+      const src = parseSource(t.category);
+      return `<tr>
+        <td>${t.date||''}</td>
+        <td class="col-name" title="${esc(t.name)}">${esc(t.name)}</td>
+        <td><span class="badge green">${esc(src)}</span></td>
+        <td class="right"><span class="amt pos">↑ KD ${fmt(t.amount_kd)}</span></td>
+        <td class="right">
+          <button class="icon-btn danger" title="Delete" data-del="${t.id}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 7h12l-1 14H7L6 7zm3-3h6l1 2H8l1-2z"/></svg>
+          </button>
+        </td>
+      </tr>`;
+    }).join('');
+    tb.insertAdjacentHTML('beforeend', html);
+
+    // attach delete handlers
+    document.querySelectorAll('[data-del]').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        const id = btn.getAttribute('data-del');
+        if(!id) return;
+        if(!confirm('Delete this income entry?')) return;
+        try{
+          const res = await fetch(`/transactions/${id}/delete`, { method:'POST', headers:{'X-Requested-With':'fetch'} });
+          if(!res.ok) throw new Error(`HTTP ${res.status}`);
+          await init();
+        }catch(e){ alert(e.message||e); }
+      });
+    });
+  }
+
+  function exportCSV(){
+    const rows = incRows.slice().sort((a,b)=> b.date.localeCompare(a.date));
+    const header = ['date','category','name','amount_kd'];
+    const csvEsc = s => { s=String(s??''); if(s.includes('"')) s=s.replace(/"/g,'""'); if(/[",\n\r]/.test(s)) s=`"${s}"`; return s; };
+    const lines = [header.join(',')].concat(rows.map(r=>[r.date,r.category,r.name,fmt(r.amount_kd)].map(csvEsc).join(',')));
+    const blob = new Blob(["\uFEFF"+lines.join('\r\n')], {type:'text/csv;charset=utf-8;'});
+    const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='income-export.csv'; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  /* -------- modal wiring (Add Income) -------- */
+  const bd = $('incBackdrop'), openBtns = document.querySelectorAll('[data-open-inc]');
+  const closeBtn = $('incClose'), cancelBtn = $('incCancel'), submitBtn = $('incSubmit');
+  const form = $('incForm'), errEl = $('incErr');
+
+  function openModal(){
+    const d = form.querySelector('input[name="date"]');
+    if(d && !d.value){
+      const now=new Date(), mm=String(now.getMonth()+1).padStart(2,'0'), dd=String(now.getDate()).padStart(2,'0');
+      d.value=`${now.getFullYear()}-${mm}-${dd}`;
+    }
+    errEl.style.display='none'; errEl.textContent='';
+    bd.classList.add('open'); bd.setAttribute('aria-hidden','false');
+  }
+  function closeModal(){ bd.classList.remove('open'); bd.setAttribute('aria-hidden','true'); form.reset(); }
+
+  openBtns.forEach(b=> b.addEventListener('click', openModal));
+  closeBtn?.addEventListener('click', closeModal);
+  cancelBtn?.addEventListener('click', closeModal);
+  bd.addEventListener('click', (e)=>{ if(e.target===bd) closeModal(); });
+
+  async function submitIncome(force='0'){
+    const fd = new FormData(form);
+    const src = String(fd.get('source')||'').trim();
+    const category = src ? `Income: ${src}` : 'Income';
+    const payload = {
+      date: fd.get('date'),
+      category,
+      name: String(fd.get('name')||'').trim(),
+      amount_kd: fd.get('amount_kd'),
+      force
+    };
+    if(!payload.date || !payload.name || isNaN(parseFloat(payload.amount_kd))){
+      errEl.textContent='Please fill all fields with valid values.'; errEl.style.display='block'; return;
+    }
+
+    submitBtn.disabled=true; submitBtn.textContent='Adding…';
+    try{
+      const res = await fetch('/api/transactions/create', {
+        method:'POST',
+        headers:{'Content-Type':'application/json','Accept':'application/json','X-Requested-With':'fetch'},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (res.status === 409 && data.duplicate) {
+        const ok = confirm('This looks like a duplicate. Add anyway?');
+        if (ok) return await submitIncome('1');
+        submitBtn.disabled=false; submitBtn.textContent='Add Income'; return;
+      }
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+      closeModal();
+      await init();  // refresh
+    } catch(err){
+      errEl.textContent = err.message || String(err);
+      errEl.style.display = 'block';
+    } finally{
+      submitBtn.disabled=false; submitBtn.textContent='Add Income';
+    }
+  }
+  submitBtn?.addEventListener('click', ()=> submitIncome('0'));
+
+  /* -------- init -------- */
+  async function init(){
+    await loadAll();
+    drawKPI();
+    drawInc6();
+    fillSourcesDatalist();
+    fillTable();
+  }
+
+  init().then(()=>{
+    $('q')?.addEventListener('input', fillTable);
+    $('range')?.addEventListener('change', fillTable);
+    $('incExport')?.addEventListener('click', exportCSV);
+  }).catch(console.error);
+})();
+</script>
+{% endblock %}

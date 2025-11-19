@@ -1,0 +1,416 @@
+{% extends "base.html" %}
+{% block title %}Personal Finance — Expenses{% endblock %}
+{% block breadcrumb %}Expenses{% endblock %}
+
+{% block head_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .hero h1{ font-size:28px; margin:0 0 6px; }
+  .hero p{ color:var(--muted); margin:0; }
+
+  .kpis{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:16px 0; }
+  .kpi{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; box-shadow:var(--shadow); }
+  .kpi .label{ color:var(--muted); font-size:13px; }
+  .kpi .value{ font-size:28px; font-weight:800; margin-top:6px; }
+  .kpi .sub{ color:var(--muted); font-size:13px; margin-top:2px; }
+
+  .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media(max-width:960px){ .grid-2{ grid-template-columns:1fr; } }
+
+  .toolbar{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .toolbar .field{ display:flex; gap:6px; align-items:center; }
+
+  .pill{ display:inline-flex; align-items:center; border:1px solid var(--border); border-radius:999px; padding:4px 10px; font-size:12.5px; color:var(--muted); background:var(--surface-2); }
+
+  /* table on the card footer like your Transactions */
+  .filters{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:8px 0 12px; }
+  .table-wrap{ overflow:auto; max-height:520px; }
+  .badge{ display:inline-flex; padding:4px 10px; border-radius:999px; background:#ecfeff; border:1px solid #bae6fd; font-size:12px; color:#0369a1; }
+
+  .modal-backdrop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    padding:24px;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);z-index:1000}
+  .modal-backdrop.open{display:flex}
+  .modal{width:min(920px,96vw);max-height:85vh;background:#fff;border:1px solid var(--border);
+    border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+  .modal header{height:56px;min-height:56px;padding:12px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:space-between;background:#fff}
+  .modal .body{flex:1 1 auto;overflow:auto;max-height:calc(85vh - 56px - 88px);padding:12px;background:#fff}
+  .modal footer{padding:20px 12px 12px;border-top:1px solid var(--border);background:#fff;min-height:88px}
+
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <h1>Expenses</h1>
+  <p>Here’s your spending snapshot for the selected month.</p>
+</section>
+
+<!-- KPIs -->
+<section class="kpis">
+  <div class="kpi">
+    <div class="label">Total Spent</div>
+    <div class="value" id="kpi-total">KD 0.000</div>
+    <div class="sub" id="kpi-total-sub">—</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Average / Day</div>
+    <div class="value" id="kpi-avg">KD 0.000</div>
+    <div class="sub" id="kpi-avg-sub">—</div>
+  </div>
+  <div class="kpi">
+    <div class="label">Top Category</div>
+    <div class="value" id="kpi-top">—</div>
+    <div class="sub" id="kpi-top-sub">—</div>
+  </div>
+</section>
+
+<!-- Controls -->
+<div class="toolbar card" style="margin-bottom:14px;">
+  <div class="field">
+    <span class="muted">Month</span>
+    <select id="selMonth" style="min-width:160px;"></select>
+    <button id="btnThisMonth" class="btn ghost">This month</button>
+  </div>
+  <div class="field" style="margin-left:auto;">
+    <button class="btn primary" type="button" data-open-add>Add Transaction</button>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="grid-2">
+  <section class="card">
+    <h2>Monthly Expenses by Category — <span id="catTitleSpan">—</span></h2>
+    <div id="cat-empty" class="empty-state" hidden>No data for this month.</div>
+    <canvas id="catChart" height="280"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>Monthly Expenses — Last 12 Months</h2>
+    <div id="month-empty" class="empty-state" hidden>No data yet.</div>
+    <canvas id="monthChart" height="280"></canvas>
+  </section>
+</div>
+
+<!-- Recent table -->
+<section class="card" style="margin-top:14px;">
+  <div class="filters">
+    <input id="q" type="text" placeholder="Search description or category…" />
+    <select id="cat">
+      <option value="">All categories</option>
+      {% for c in categories %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
+    </select>
+    <select id="range">
+      <option value="30">Last 30 days</option>
+      <option value="90">Last 90 days</option>
+      <option value="365">Last 12 months</option>
+      <option value="all">All time</option>
+    </select>
+    <button id="exportCsv" class="btn ghost">Export</button>
+    <button class="btn primary" type="button" data-open-add>Add Transaction</button>
+  </div>
+
+  <div class="table-wrap">
+    <table id="recentTable">
+      <thead>
+        <tr>
+          <th>Date</th><th>Category</th><th class="col-name">Description</th><th class="right">Amount (KWD)</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+  <!-- Quick Add Transaction Modal -->
+  <div class="modal-backdrop" id="addBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+      <header>
+        <h3 id="addTitle" style="margin:0">Add Transaction</h3>
+        <button id="addClose" class="btn ghost">Close</button>
+      </header>
+      <div class="body">
+        <form id="addQuickForm" class="form" novalidate>
+          <input type="hidden" name="force" value="0" />
+          <div class="row-3">
+            <label>Date <input type="date" name="date" required /></label>
+            <label>Category
+              <select name="category" id="addCategory" required>
+                {% if categories|length == 0 %}
+                  <option value="" disabled selected>— No categories —</option>
+                {% else %}
+                  <option value="" disabled selected>Select a category…</option>
+                  {% for c in categories %}
+                    <option value="{{ c.name }}">{{ c.name }}</option>
+                  {% endfor %}
+                {% endif %}
+              </select>
+            </label>
+            <label>Amount (KD) <input type="number" name="amount_kd" step="0.001" min="0" required /></label>
+          </div>
+          <label>Description <textarea name="name" required></textarea></label>
+          <div id="addErr" class="err" style="display:none;color:#991b1b;"></div>
+        </form>
+      </div>
+      <footer>
+        <div style="display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;">
+          <button id="addCancel" class="btn ghost">Cancel</button>
+          <button id="addSubmit" class="btn primary">Add</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Categories datalist so typing is easy -->
+  <datalist id="category-list">
+    {% for c in categories %}<option value="{{ c.name }}"></option>{% endfor %}
+  </datalist>
+
+
+{% endblock %}
+
+{% block body_scripts %}
+<script>
+/* ---------- Expenses page logic ---------- */
+(function(){
+  const BRAND = ['#3b82f6','#10b981','#f59e0b','#6366f1','#22c55e','#ef4444','#a855f7','#14b8a6','#eab308','#f97316'];
+  const el = (id)=>document.getElementById(id);
+  const fmt = (n)=> (Number(n)||0).toFixed(3);
+  const monthKey = (d)=> `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  const daysInMonth = (y,m)=> new Date(y,m,0).getDate();
+  const isIncome = (cat) => /^income(?::|$)/i.test(String(cat || '').trim());
+  const expensesOnly = (rows) => rows.filter(t => !isIncome(t.category));
+
+  let all = [];
+  let keysAsc = [];
+  let catChart, monthChart;
+  const destroy = (c)=>{ if(c&&c.destroy) try{c.destroy()}catch(e){} };
+
+  async function loadAll(){
+    const res = await fetch('/api/transactions', {headers:{Accept:'application/json'}});
+    if(!res.ok) throw new Error('Failed to load');
+    all = await res.json();
+    const buckets = {};
+    for (const t of all) {
+      const ym = (t.date || '').slice(0,7);
+      if (!ym) continue;
+      if (isIncome(t.category)) continue; // ← exclude income
+      buckets[ym] = (buckets[ym] || 0) + (+t.amount_kd || 0);
+    }
+    keysAsc = Object.keys(buckets).sort();
+    return { keys: keysAsc, totals: keysAsc.map(k=>buckets[k]) };
+  }
+
+  function populateMonths(){
+    const sel = el('selMonth'); sel.innerHTML='';
+    const desc = keysAsc.slice().reverse();
+    for(const ym of desc){ const o=document.createElement('option'); o.value=ym; o.textContent=ym; sel.appendChild(o); }
+    const cur = monthKey(new Date());
+    sel.value = keysAsc.includes(cur)?cur: (desc[0]||'');
+  }
+
+  const filterMonth = (ym)=> all.filter(t => (t.date||'').slice(0,7)===ym);
+
+  function updateKPIs(ym, rows){
+    const expRows = expensesOnly(rows);
+    const [y,m] = ym.split('-').map(Number);
+    const total = expRows.reduce((s,t)=> s+(+t.amount_kd||0),0);
+    const avg   = y && m ? total / daysInMonth(y,m) : 0;
+    const byCat = {};
+    expRows.forEach(t=> byCat[t.category] = (byCat[t.category] || 0) + (+t.amount_kd || 0));
+    const top = Object.entries(byCat).sort((a,b)=> b[1]-a[1])[0] || ['—',0];
+
+    el('kpi-total').textContent = `KD ${fmt(total)}`;
+    el('kpi-total-sub').textContent = ym;
+    el('kpi-avg').textContent = `KD ${fmt(avg)}`;
+    el('kpi-avg-sub').textContent = `Avg across ${ym}`;
+    el('kpi-top').textContent = top[0];
+    el('kpi-top-sub').textContent = top[0]==='—' ? '' : `KD ${fmt(top[1])}`;
+  }
+
+  function drawDonut(ym, rows){
+    const byCat = {};
+    expensesOnly(rows).forEach(t => {
+      byCat[t.category] = (byCat[t.category] || 0) + (+t.amount_kd || 0);
+    });
+    const labels = Object.keys(byCat);
+    const data   = Object.values(byCat);
+    el('catTitleSpan').textContent = ym;
+    destroy(catChart);
+    if(!data.length){ el('cat-empty').hidden=false; return; }
+    el('cat-empty').hidden=true;
+    catChart = new Chart(el('catChart'),{
+      type:'doughnut',
+      data:{ labels, datasets:[{ data, backgroundColor: labels.map((_,i)=>BRAND[i%BRAND.length]), borderWidth:0 }]},
+      options:{ responsive:true, plugins:{ legend:{ position:'bottom' } } }
+    });
+  }
+
+  function drawBar(keys, totals){
+    const n=keys.length, lastK = keys.slice(Math.max(0,n-12)), lastV = totals.slice(Math.max(0,n-12));
+    destroy(monthChart);
+    if(!lastV.length){ el('month-empty').hidden=false; return; }
+    el('month-empty').hidden=true;
+    monthChart = new Chart(el('monthChart'),{
+      type:'bar',
+      data:{ labels:lastK, datasets:[{ label:'KD', data:lastV, backgroundColor:'#3b82f6' }] },
+      options:{ responsive:true, plugins:{ legend:{display:false} }, scales:{ y:{ beginAtZero:true } } }
+    });
+  }
+
+  function fillRecent(rows){
+    const base = expensesOnly(rows);
+    const qVal = (el('q')?.value || '').trim().toLowerCase();
+    const catV = (el('cat')?.value || '').trim();
+    const days = (el('range')?.value || '30');
+
+    let from = null;
+    if(days !== 'all'){ const d=new Date(); d.setDate(d.getDate()-Number(days)); from=d.toISOString().slice(0,10); }
+
+    const filtered = base.filter(t=>{
+      const okQ = !qVal || (t.name||'').toLowerCase().includes(qVal) || (t.category||'').toLowerCase().includes(qVal);
+      const okC = !catV || (t.category||'') === catV;
+      const okD = !from || (t.date||'') >= from;
+      return okQ && okC && okD;
+    }).sort((a,b)=> b.date.localeCompare(a.date));
+
+    const tb = document.querySelector('#recentTable tbody'); if(!tb) return;
+    tb.innerHTML='';
+    if(!filtered.length){ tb.innerHTML='<tr><td colspan="4"><div class="empty-state">No transactions.</div></td></tr>'; return; }
+
+    tb.insertAdjacentHTML('beforeend', filtered.slice(0,50).map(t=>`
+      <tr>
+        <td>${t.date||''}</td>
+        <td><span class="badge">${t.category||''}</span></td>
+        <td class="col-name" title="${(t.name||'').replace(/"/g,'&quot;')}">${t.name||''}</td>
+        <td class="right">KD ${fmt(t.amount_kd)}</td>
+      </tr>
+    `).join(''));
+  }
+
+  // Expose globally so the modal can refresh panels after adding
+  window.refreshExpenses = async function(){ 
+    const {keys, totals} = await loadAll();
+    populateMonths();
+    const ym = el('selMonth').value;
+    const rows = filterMonth(ym);
+    updateKPIs(ym, rows);
+    drawDonut(ym, rows);
+    drawBar(keys, totals);
+    fillRecent(all);
+  };
+
+  // Initial load
+  window.refreshExpenses().then(()=>{
+    el('selMonth').addEventListener('change', ()=>{
+      const r = filterMonth(el('selMonth').value);
+      updateKPIs(el('selMonth').value, r);
+      drawDonut(el('selMonth').value, r);
+      fillRecent(all);
+    });
+    el('btnThisMonth').addEventListener('click', ()=>{
+      const cur = monthKey(new Date());
+      el('selMonth').value = keysAsc.includes(cur)?cur:keysAsc[keysAsc.length-1];
+      el('selMonth').dispatchEvent(new Event('change'));
+    });
+    ['q','cat','range'].forEach(id=> el(id)?.addEventListener('input', ()=> fillRecent(all)));
+    el('exportCsv')?.addEventListener('click', ()=>{
+      const rows = all.slice().sort((a,b)=> b.date.localeCompare(a.date));
+      const header = ['date','category','name','amount_kd'];
+      const esc = s => { s=String(s??''); if(s.includes('"')) s=s.replace(/"/g,'""'); if(/[",\n\r]/.test(s)) s=`"${s}"`; return s; };
+      const lines = [header.join(',')].concat(rows.map(r=>[r.date,r.category,r.name,fmt(r.amount_kd)].map(esc).join(',')));
+      const blob = new Blob(["\uFEFF"+lines.join('\r\n')], {type:'text/csv;charset=utf-8;'});
+      const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='expenses-export.csv'; a.click(); URL.revokeObjectURL(a.href);
+    });
+  }).catch(err=>console.error(err));
+})();
+</script>
+
+<script>
+/* ---------- Quick-Add modal wiring ---------- */
+(function(){
+  const addBd = document.getElementById('addBackdrop');
+  const addOpenBtns = document.querySelectorAll('[data-open-add]');
+  const addClose = document.getElementById('addClose');
+  const addCancel = document.getElementById('addCancel');
+  const addSubmit = document.getElementById('addSubmit');
+  const addForm = document.getElementById('addQuickForm');
+  const addErr = document.getElementById('addErr');
+
+  function openAdd(){
+    const d = addForm.querySelector('input[name="date"]');
+    if(d && !d.value){
+      const now=new Date(), mm=String(now.getMonth()+1).padStart(2,'0'), dd=String(now.getDate()).padStart(2,'0');
+      d.value=`${now.getFullYear()}-${mm}-${dd}`;
+    }
+    // optional: preselect first category if none chosen
+    const sel = addForm.querySelector('#addCategory');
+    if (sel && !sel.value && sel.options.length > 1) {
+      // if the first option is a placeholder (disabled), pick the next
+      const idx = sel.options[0].disabled ? 1 : 0;
+      if (sel.options[idx]) sel.selectedIndex = idx;
+    }
+    addErr.style.display='none'; addErr.textContent='';
+    addBd.classList.add('open'); addBd.setAttribute('aria-hidden','false');
+  }
+  function closeAdd(){
+    addBd.classList.remove('open'); addBd.setAttribute('aria-hidden','true');
+    addForm.reset();
+  }
+
+  addOpenBtns.forEach(b=> b.addEventListener('click', openAdd));
+  addClose?.addEventListener('click', closeAdd);
+  addCancel?.addEventListener('click', closeAdd);
+  addBd.addEventListener('click', (e)=>{ if(e.target===addBd) closeAdd(); });
+
+  async function submitAdd(force='0'){
+    const fd = new FormData(addForm);
+    const body = {
+      date: fd.get('date'),
+      category: (fd.get('category')||'').toString().trim(),
+      name: (fd.get('name')||'').toString().trim(),
+      amount_kd: fd.get('amount_kd'),
+      force
+    };
+    if(!body.date || !body.category || !body.name || isNaN(parseFloat(body.amount_kd))){
+      addErr.textContent='Please fill all fields with valid values.'; addErr.style.display='block'; return;
+    }
+
+    addSubmit.disabled=true; addSubmit.textContent='Adding…';
+    try{
+      const res = await fetch('/api/transactions/create', {
+        method:'POST',
+        headers:{'Content-Type':'application/json','Accept':'application/json','X-Requested-With':'fetch'},
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+
+      if (res.status === 409 && data.duplicate) {
+        const ok = confirm('This looks like a duplicate. Add anyway?');
+        if (ok) return await submitAdd('1'); // retry with force
+        addSubmit.disabled=false; addSubmit.textContent='Add'; return;
+      }
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+      closeAdd();
+      if (typeof window.refreshExpenses === 'function') {
+        await window.refreshExpenses();
+      } else {
+        location.reload();
+      }
+    } catch(err){
+      addErr.textContent = err.message || String(err);
+      addErr.style.display = 'block';
+    } finally{
+      addSubmit.disabled=false; addSubmit.textContent='Add';
+    }
+  }
+
+  addSubmit.addEventListener('click', ()=> submitAdd('0'));
+})();
+</script>
+{% endblock %}
+
