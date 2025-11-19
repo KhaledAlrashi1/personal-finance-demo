@@ -1263,7 +1263,10 @@ def register_routes(app: Flask) -> None:
         items = suggest_descriptions(q, limit=limit) if q else []
         return jsonify({"ok": True, "items": items})
         
-
+    @app.route("/debug/txn-count")
+    def debug_txn_count():
+        result = db.session.execute("SELECT COUNT(*) FROM transactions").scalar()
+        return f"Transactions in DB: {result}"
 
 # -----------------------------------------------------------------------------
 # CLI helpers (init DB, seed sample data)
@@ -1422,4 +1425,4 @@ app = create_app()
 
 if __name__ == "__main__":
     # For dev; production should use a WSGI server
-    app.run(debug=True, host="127.0.0.1", port=5001)  # nosec B104
+    app.run(debug=True, host="127.0.0.1", port=5002)  # nosec B104
