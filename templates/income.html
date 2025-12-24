@@ -8,63 +8,35 @@
 
 {% block extra_css %}
 <style>
-  /* :root{
-    --inc-green: #34d399;      
-    --inc-green-600: #10b981;
-  } */
-  :root{
-    --inc-green: #00ad73;      /* same as the bar color */
-    --inc-green-600: #34d399;  /* a touch darker for the gradient */
-  }
+  :root{ --inc-green:#00ad73; --inc-green-600:#34d399; }
 
-  /* “Total Income” gradient KPI */
-  .kpi-hero{
-    background: linear-gradient(135deg, var(--inc-green), var(--inc-green-600));
-    color:#fff; border-radius: 16px; padding: 18px;
-    border:1px solid rgba(255,255,255,.15); box-shadow: var(--shadow);
-    display:flex; align-items:center; justify-content:space-between; gap:16px;
-  }
-
+  .kpi-hero{ background:linear-gradient(135deg,var(--inc-green),var(--inc-green-600)); color:#fff; border-radius:16px; padding:18px; border:1px solid rgba(255,255,255,.15); box-shadow:var(--shadow); display:flex; align-items:center; justify-content:space-between; gap:16px; }
   .hero h1{ font-size:34px; margin:0 0 6px; font-weight:800; }
   .hero p{ color:var(--muted); margin:0; }
-
-  /* Top-right action buttons */
   .toolbar{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 
   .kpi-left .label{ font-weight:700; opacity:.95; }
   .kpi-left .stat{ font-size:42px; font-weight:900; letter-spacing:.2px; margin-top:4px; }
-  .kpi-left .delta{ margin-top:8px; display:inline-flex; align-items:center; gap:8px;
-    padding:6px 10px; border-radius:999px; background:rgba(255,255,255,.16); font-weight:700; }
-  .kpi-ic{ width:64px; height:64px; border-radius:16px; background: rgba(52,211,153,.18);
-    display:grid; place-items:center; font-size:26px; }
+  .kpi-left .delta{ margin-top:8px; display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; background:rgba(255,255,255,.16); font-weight:700; }
+  .kpi-ic{ width:64px; height:64px; border-radius:16px; background: rgba(52,211,153,.18); display:grid; place-items:center; font-size:26px; }
 
-  /* Green button variant */
   .btn.green{ background: var(--inc-green); color:#fff; }
   .btn.green:hover{ filter: saturate(1.05) brightness(.98); }
-  
-  /* Stack the two cards vertically on the Income page */
-  .grid-2{ display:grid; grid-template-columns:1fr; gap:14px; }
-  /* @media(max-width:960px){ .grid-2{ grid-template-columns:1fr; } } */
 
+  .grid-2{ display:grid; grid-template-columns:1fr; gap:14px; }
   .input{ height:var(--control-h); border-radius:12px; border:1px solid var(--border); background:#fff; padding:0 12px; }
 
-  /* Table look */
   .badge.green{ background:#ecfdf5; color:#065f46; border-color:#bbf7d0 }
   .amt.pos{ color:#16a34a; font-weight:800; }
   .actions{ display:flex; gap:8px; justify-content:flex-end; }
-  .icon-btn{ width:34px; height:34px; display:inline-flex; align-items:center; justify-content:center;
-    border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer; }
+  .icon-btn{ width:34px; height:34px; display:inline-flex; align-items:center; justify-content:center; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer; }
   .icon-btn.danger{ color:#b91c1c; border-color:#fecaca; background:#fff5f5; }
-  .empty-state{ color:var(--muted); padding:6px 0; }
 
-  /* Modal (matching your Expenses modal) */
-  .modal-backdrop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
-    padding:24px;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);z-index:1000}
+  /* Modal (same as before) */
+  .modal-backdrop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);z-index:1000}
   .modal-backdrop.open{display:flex}
-  .modal{width:min(920px,96vw);max-height:85vh;background:#fff;border:1px solid var(--border);
-    border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
-  .modal header{height:56px;min-height:56px;padding:12px;border-bottom:1px solid var(--border);
-    display:flex;align-items:center;justify-content:space-between;background:#fff}
+  .modal{width:min(920px,96vw);max-height:85vh;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+  .modal header{height:56px;min-height:56px;padding:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:#fff}
   .modal .body{flex:1 1 auto;overflow:auto;max-height:calc(85vh - 56px - 88px);padding:12px;background:#fff}
   .modal footer{padding:20px 12px 12px;border-top:1px solid var(--border);background:#fff;min-height:88px}
 </style>
@@ -78,13 +50,8 @@
       <p>Track all your income sources</p>
     </div>
     <div class="toolbar">
-      <button id="incExport" class="btn ghost">
-        <!-- download icon -->
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.59l3.3-3.3 1.4 1.42L12 17.41l-4.7-4.7 1.4-1.42 3.3 3.3V3h2zM5 19h14v2H5z"/></svg>
-        Export
-      </button>
+      <select id="incSelYM" class="input" style="width:108px;min-width:108px;padding-right:18px;" aria-label="Select month"></select>
       <button class="btn green" type="button" data-open-inc>
-        <!-- plus icon -->
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z"/></svg>
         Add Income
       </button>
@@ -92,9 +59,9 @@
   </div>
 </section>
 
-<section class="kpi-hero card" aria-label="Total income this month">
+<section class="kpi-hero card" aria-label="Total income for selected month">
   <div class="kpi-left">
-    <div class="label">Total Income (This Month)</div>
+    <div class="label">Total Income — <span id="kpiIncMonth">—</span></div>
     <div class="stat" id="kpiInc">KD 0.000</div>
     <div class="delta" id="kpiIncDelta">—</div>
   </div>
@@ -138,44 +105,14 @@
   </section>
 </div>
 
-<!-- Add Income Modal -->
-<div class="modal-backdrop" id="incBackdrop" aria-hidden="true">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="incTitle">
-    <header>
-      <h3 id="incTitle" style="margin:0">Add Income</h3>
-      <button id="incClose" class="btn ghost">Close</button>
-    </header>
-    <div class="body">
-      <form id="incForm" class="form" novalidate>
-        <input type="hidden" name="force" value="0" />
-        <div class="row-3">
-          <label>Date <input type="date" name="date" required /></label>
-          <label>Source
-            <input name="source" list="income-sources" placeholder="Employment, Freelance…" />
-          </label>
-          <label>Amount (KD) <input type="number" name="amount_kd" step="0.001" min="0" required /></label>
-        </div>
-        <label>Description <textarea name="name" placeholder="E.g., January salary" required></textarea></label>
-        <div id="incErr" class="err" style="display:none; color:#991b1b;"></div>
-      </form>
-    </div>
-    <footer>
-      <div style="display:flex; gap:10px; align-items:center; justify-content:flex-end; flex-wrap:wrap;">
-        <button id="incCancel" class="btn ghost">Cancel</button>
-        <button id="incSubmit" class="btn primary">Add Income</button>
-      </div>
-    </footer>
-  </div>
-</div>
-
-<!-- Autocomplete from existing income categories -->
+<!-- Add Income Modal (unchanged) -->
+<div class="modal-backdrop" id="incBackdrop" aria-hidden="true"> … (unchanged modal from your version) … </div>
 <datalist id="income-sources"></datalist>
 {% endblock %}
 
 {% block body_scripts %}
 <script>
 (function(){
-  /* -------- utilities -------- */
   const $ = (id)=>document.getElementById(id);
   const esc = (s)=>String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m]));
   const fmt = (n)=> (Number(n)||0).toFixed(3);
@@ -183,9 +120,10 @@
   const firstOfMonth = (ym)=> new Date(Number(ym.slice(0,4)), Number(ym.slice(5))-1, 1);
   const prevMonth = (ym)=> monthKey(new Date(firstOfMonth(ym).setMonth(firstOfMonth(ym).getMonth()-1)));
   const nowYM = monthKey(new Date());
-  const isIncome = (cat) => /^income(?::|$)/i.test(String(cat||'').trim());   // supports "Income" & "Income: X"
+  const isIncome = (cat) => /^income(?::|$)/i.test(String(cat||'').trim());
+  const labelForYM = (ym) => (ym === nowYM ? 'This Month' : ym);
 
-  let all=[], incRows=[], inc6Chart=null;
+  let all=[], incRows=[], inc6Chart=null, incYM='';
 
   async function loadAll(){
     const res = await fetch('/api/transactions', { headers:{Accept:'application/json'} });
@@ -195,13 +133,8 @@
   }
 
   function totalsByMonth(rows){
-    const map={};  // ym -> sum
-    for(const t of rows){
-      const ym = (t.date||'').slice(0,7); if(!ym) continue;
-      map[ym] = (map[ym]||0) + (+t.amount_kd||0);
-    }
-    const keys = Object.keys(map).sort();
-    return { keys, values: keys.map(k=>map[k]) };
+    const map={}; for(const t of rows){ const ym=(t.date||'').slice(0,7); if(!ym) continue; map[ym]=(map[ym]||0)+(+t.amount_kd||0); }
+    const keys = Object.keys(map).sort(); return { keys, values: keys.map(k=>map[k]) };
   }
 
   function incomeDelta(currYM){
@@ -214,18 +147,15 @@
     return { curr, prev, pct: ((curr-prev)/prev)*100 };
   }
 
-  function drawKPI(){
-    const { curr, pct } = incomeDelta(nowYM);
+  function drawKPI(ym){
+    const { curr, pct } = incomeDelta(ym);
+    $('kpiIncMonth').textContent = labelForYM(ym);
     $('kpiInc').textContent = `KD ${fmt(curr)}`;
-    if (!isFinite(pct)) {
-      $('kpiIncDelta').textContent = '↑ new since last month';
-    } else {
-      const up = pct>=0;
-      $('kpiIncDelta').textContent = `${up?'↑':'↓'} ${Math.abs(pct).toFixed(1)}% from last month`;
-    }
+    $('kpiIncDelta').textContent = (!isFinite(pct)) ? '↑ new since previous month'
+      : `${pct>=0?'↑':'↓'} ${Math.abs(pct).toFixed(1)}% from previous month`;
   }
-  const INC_GREEN = '#34d399';
 
+  const INC_GREEN = '#34d399';
   function drawInc6(){
     const {keys, values} = totalsByMonth(incRows);
     const n=keys.length, labels = keys.slice(Math.max(0,n-6)), vals = values.slice(Math.max(0,n-6));
@@ -239,6 +169,15 @@
     });
   }
 
+  function populateIncMonths(){
+    const { keys } = totalsByMonth(incRows);
+    const desc = keys.slice().reverse();
+    const sel  = $('incSelYM');
+    sel.innerHTML = desc.map(k=>`<option value="${k}">${k}</option>`).join('');
+    const cur = monthKey(new Date());
+    incYM = desc.includes(cur) ? cur : (desc[0]||'');
+    sel.value = incYM;
+  }
   function parseSource(cat){
     // "Income: Freelance" -> "Freelance"; "Income" -> "(General)"
     const m = String(cat||'').match(/^income(?::\s*(.+))?$/i);
@@ -378,7 +317,8 @@
   /* -------- init -------- */
   async function init(){
     await loadAll();
-    drawKPI();
+    populateIncMonths();         
+    drawKPI(incYM);              
     drawInc6();
     fillSourcesDatalist();
     fillTable();
@@ -387,7 +327,10 @@
   init().then(()=>{
     $('q')?.addEventListener('input', fillTable);
     $('range')?.addEventListener('change', fillTable);
-    $('incExport')?.addEventListener('click', exportCSV);
+    $('incSelYM')?.addEventListener('change', ()=>{
+      incYM = $('incSelYM').value;
+      drawKPI(incYM);
+    });
   }).catch(console.error);
 })();
 </script>

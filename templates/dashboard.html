@@ -4,380 +4,251 @@
 {% block breadcrumb %}Dashboard{% endblock %}
 
 {% block head_scripts %}
-  <!-- Chart.js (only loaded on this page) -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin="anonymous"></script>
 {% endblock %}
 
 {% block extra_css %}
 <style>
-  /* Page layout tweaks that sit on top of base.css */
-  .grid{ display:grid; grid-template-columns:1fr; gap:16px; }
-  @media (min-width:1100px){ .grid{ grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
-
-  /* KPI cards */
-  .kpis{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
-  @media (max-width:700px){ .kpis{ grid-template-columns:1fr; } }
-  .kpi{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; box-shadow:var(--shadow); }
-  .kpi .label{ color:var(--muted); font-size:14px; }
-  .kpi .value{ font-size:26px; font-weight:800; margin-top:6px; }
-  .kpi .sub{ color:var(--muted); font-size:14px; margin-top:2px; }
-
-  /* Make tables consistent with base + give them a cap below card titles */
-  .card > * + *{ margin-top:12px; }
-
-  /* Category modal (centered popup, not full-width strip) */
-  :root{ --modal-head:56px; --modal-foot:88px; }
-
-  /* Backdrop: full screen, darkened, centered content */
-  #catBackdrop.modal-backdrop{
-    position: fixed;
-    inset: 0;
-    display: none;                /* hidden by default; toggled with .open */
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    background: rgba(15,23,42,.45);
-    backdrop-filter: blur(2px);
-    z-index: 1000;
-  }
-  #catBackdrop.modal-backdrop.open{ display:flex; }
-
-  /* The modal card itself */
-  #catBackdrop .modal{
-    width: min(920px, 96vw);
-    max-height: 85vh;
-    overflow: hidden;
-    border-radius: 12px;
-    background: #fff;
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow);
-    display: flex;
-    flex-direction: column;
+  :root{
+    --dash-cyan:#0891b2;
+    --dash-cyan-600:#06b6d4;
   }
 
-  /* Sticky header + footer, scrollable body */
-  #catBackdrop .modal header{
-    height: var(--modal-head);
-    min-height: var(--modal-head);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px;
-    border-bottom: 1px solid var(--border);
-    background: #fff;
+  .hero h1{font-size:34px;margin:0 0 6px;font-weight:800;}
+  .hero p{color:var(--muted);margin:0;}
+  .hero-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .input{height:var(--control-h);border-radius:12px;border:1px solid var(--border);background:#fff;padding:0 10px}
+  .select-compact{width:108px;min-width:108px;padding-right:18px}
+
+  /* KPI hero (bigger) */
+  .kpi-hero{
+    background:linear-gradient(135deg,var(--dash-cyan),var(--dash-cyan-600));
+    color:#fff;border-radius:16px;padding:22px;
+    border:1px solid rgba(255,255,255,.15);box-shadow:var(--shadow);
+    display:flex;align-items:center;justify-content:space-between;gap:20px;
   }
+  .kpi-left .label{font-weight:700;opacity:.95;}
+  .kpi-left .stats3{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .kpi-left .stat{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:14px}
+  .kpi-left .cap{font-size:12.5px;opacity:.9;font-weight:700}
+  .kpi-left .num{font-size:34px;font-weight:900;margin-top:6px;letter-spacing:.2px}
+  .kpi-ic{width:64px;height:64px;border-radius:16px;background:rgba(6,182,212,.18);display:grid;place-items:center;font-size:26px}
 
-  /* Modal body*/
-  #catBackdrop .modal .body{
-    flex: 1 1 auto;
-    overflow: auto;
-    padding: 16px 12px 12px;   /* add 16px top */
-    background: #fff;
-    max-height: calc(85vh - var(--modal-head) - var(--modal-foot));
-    position: relative;
+  .card > * + *{margin-top:12px;}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:960px){ .grid-2{grid-template-columns:1fr;} }
+
+  .empty{color:var(--muted);}
+  .pill{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:999px;padding:4px 10px;font-size:12.5px;color:var(--muted);background:var(--surface-2);margin-left:8px;}
+
+  /* Top 4 tiles */
+  .top4-row{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:22px; }
+  @media(max-width:1100px){ .top4-row{ grid-template-columns:repeat(2,1fr); } }
+  @media(max-width:640px){ .top4-row{ grid-template-columns:1fr; } }
+  .mini-kpi{
+    background:#fff; border:1px solid var(--border); border-radius:16px;
+    box-shadow:var(--shadow); padding:18px; min-height:132px;
+    display:flex; flex-direction:column; justify-content:space-between;
   }
+  .mini-kpi .head{ display:flex; align-items:center; gap:10px; min-height:34px; }
+  .mini-kpi .dot{ width:10px; height:10px; border-radius:50%; background:var(--dash-cyan); box-shadow:0 0 0 3px rgba(6,182,212,.18); }
+  .mini-kpi .title{ font-weight:800; letter-spacing:.1px; }
+  .mini-kpi .amt{ display:flex; justify-content:flex-end; font-weight:900; font-size:22px; }
 
-  /* Thin white strip to hide header seam, but put it BEHIND the content */
-  #catBackdrop .modal .body::before{
-    content:"";
-    position: sticky;
-    top: 0;
-    display: block;
-    height: 8px;               
-    margin: -16px -12px 0;     
-    background: #fff;
-    z-index: 0;                
+  /* Modal (overlay) */
+  .modal-backdrop{
+    position:fixed;
+    inset:0;
+    display:none;                       /* hidden by default */
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    background:rgba(15,23,42,.45);
+    backdrop-filter:blur(2px);
+    z-index:1000;
   }
+  .modal-backdrop.open{ display:flex; }  /* shown when .open is added */
 
-  #catMeta{ position: relative; z-index: 1; }
-  #catBackdrop .modal footer{
-    height: var(--modal-foot);
-    min-height: var(--modal-foot);
-    padding: 20px 12px 12px;
-    border-top: 1px solid var(--border);
-    background: #fff;
+  .modal{
+    width:min(920px,96vw);
+    max-height:85vh;
+    background:#fff;
+    border:1px solid var(--border);
+    border-radius:12px;
+    box-shadow:var(--shadow);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
   }
-
-  /* Table inside the modal */
-  #catBackdrop .table-wrap{ overflow:visible; max-height:none; }
-  #catBackdrop thead th{
-    position: sticky; top: 0; z-index: 1;
-    background: #fff; box-shadow: 0 1px 0 0 var(--border);
+  .modal header{
+    height:56px; min-height:56px;
+    padding:12px;
+    border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+    background:#fff;
   }
-
-
-  /* Simple utility */
-  .empty{ color:var(--muted); }
-
-  .kpi .sub{ display:none; }
-
-  .kpi.kpi--big{ padding:16px 16px 14px; }
-  .kpi-head{ display:flex; align-items:center; gap:10px; }
-  .kpi-ic{
-    width:34px; height:34px; border-radius:10px; background:#f1f5f9; display:flex; align-items:center; justify-content:center;
+  .modal .body{
+    flex:1 1 auto;
+    overflow:auto;
+    max-height:calc(85vh - 56px - 88px);
+    padding:12px;
+    background:#fff;
   }
-  .kpi-label{ color:var(--muted); font-weight:600; }
-  .kpi-value{ font-size:30px; font-weight:800; margin-top:6px; }
-  .kpi-delta{ margin-top:4px; font-size:13px; }
-  .kpi-delta.pos{ color:#16a34a; }  /* up / good */
-  .kpi-delta.neg{ color:#dc2626; }  /* down / bad */
-  .kpi-delta.neu{ color:var(--muted); }
+  .modal footer{
+    padding:20px 12px 12px;
+    border-top:1px solid var(--border);
+    background:#fff;
+    min-height:88px;
+  }
 
 </style>
 {% endblock %}
 
 {% block content %}
-  <!-- Toolbar (month picker) -->
-  <!-- Hero -->
-  <section class="hero" style="margin:8px 0 14px;">
-    <h1 style="margin:0 0 6px; font-size:34px; font-weight:800;">
-      <!-- Welcome back, <span class="muted">friend</span> <span aria-hidden="true">💛</span> -->
-       Dashboard
-    </h1>
-    <p class="muted" style="margin:0;">Here's your financial overview for this month</p>
-  </section>
-
-  <!-- KPIs -->
-  <section class="kpis" aria-label="Key figures">
-    <div class="kpi kpi--big">
-      <div class="kpi-head">
-        <div class="kpi-ic">💰</div>
-        <div class="kpi-label">Remaining</div>
-      </div>
-      <div class="kpi-value" id="kpi-remaining">KD 0.000</div>
-      <div class="kpi-delta" id="kpi-remaining-delta">—</div>
+<section class="hero" style="margin:8px 0 14px;">
+  <div class="hero-head">
+    <div>
+      <h1>Dashboard</h1>
+      <p>Here’s your financial overview</p>
     </div>
-
-    <div class="kpi kpi--big">
-      <div class="kpi-head">
-        <div class="kpi-ic">📈</div>
-        <div class="kpi-label">Income</div>
-      </div>
-      <div class="kpi-value" id="kpi-income">KD 0.000</div>
-      <div class="kpi-delta" id="kpi-income-delta">—</div>
-    </div>
-
-    <div class="kpi kpi--big">
-      <div class="kpi-head">
-        <div class="kpi-ic">💳</div>
-        <div class="kpi-label">Expenses</div>
-      </div>
-      <div class="kpi-value" id="kpi-expenses">KD 0.000</div>
-      <div class="kpi-delta" id="kpi-expenses-delta">—</div>
-    </div>
-  </section>
-
-  <!-- Charts -->
-  <div class="grid">
-    <section class="card">
-      <h2>Monthly Income vs Expenses</h2>
-      <div id="trend-empty" class="empty" hidden>No data yet.</div>
-      <canvas id="trendChart" aria-label="Income vs Expenses by month (last 12)" role="img"></canvas>
-    </section>
-
-    <section class="card">
-      <h2>Monthly Expenses by Category</h2>
-      <div id="cat-empty" class="empty" hidden>No data for this month. Try a different month or add transactions.</div>
-      <canvas id="catChart" aria-label="Monthly expenses by category (selected month)" role="img"></canvas>
-    </section>
-  </div>
-
-  <section class="card" style="margin-top:16px;">
-    <h2>Top 5 Categories</h2>
-    <div id="top5-empty" class="empty" hidden>No data for this month.</div>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Category</th><th class="right">Total (KD)</th><th class="right">Share</th></tr></thead>
-        <tbody id="top5Body"></tbody>
-      </table>
-    </div>
-    <p class="muted" id="top3Share" style="margin-top:8px;"></p>
-  </section>
-
-  <section class="card" style="margin-top:16px;">
-    <h2>Month-over-Month</h2>
-    <div id="mom-empty" class="empty" hidden>No data for the selected or previous month.</div>
-    <p id="momOverall" class="muted" style="margin-bottom:10px;"></p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Category</th>
-            <th class="right">This Month</th>
-            <th class="right">Prev Month</th>
-            <th class="right">Trend (12m)</th>
-            <th class="right">Change</th>
-          </tr>
-        </thead>
-        <tbody id="momBody"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- Category transactions modal -->
-  <div class="modal-backdrop" id="catBackdrop" aria-hidden="true">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="catTitle">
-      <header>
-        <h3 id="catTitle" style="margin:0">Category</h3>
-        <button id="catClose" class="btn ghost">Close</button>
-      </header>
-      <div class="body">
-        <div class="pill" id="catMeta">—</div>
-        <div class="table-wrap" style="margin-top:10px;">
-          <table>
-            <thead>
-              <tr><th>Date</th><th>Description</th><th class="right">Amount (KD)</th></tr>
-            </thead>
-            <tbody id="catTbody"></tbody>
-          </table>
-        </div>
-        <div id="catErr" class="err" style="display:none; color:#ef4444; margin-top:8px;"></div>
-      </div>
-      <footer>
-        <div class="muted" id="catHint">Showing 20 at a time.</div>
-        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-          <span class="pill" id="catCount">0 shown</span>
-          <button id="catMore" class="btn ghost">More</button>
-        </div>
-      </footer>
+    <div class="actions">
+      <select id="selYM" class="input select-compact" aria-label="Select month"></select>
     </div>
   </div>
+</section>
+
+<section class="kpi-hero card" aria-label="Income, expenses, remaining for selected month">
+  <div class="kpi-left">
+    <div class="label">Overview — <span id="kpiMonth">—</span></div>
+    <div class="stats3">
+      <div class="stat"><div class="cap">Income</div><div class="num" id="kpiIncome">KD 0.000</div></div>
+      <div class="stat"><div class="cap">Expenses</div><div class="num" id="kpiExpenses">KD 0.000</div></div>
+      <div class="stat"><div class="cap">Remaining</div><div class="num" id="kpiRemaining">KD 0.000</div></div>
+    </div>
+  </div>
+  <div class="kpi-ic" aria-hidden="true">📊</div>
+</section>
+
+<div class="grid-2" style="margin-top:14px;">
+  <section class="card">
+    <h2>Income vs Expenses over Time</h2>
+    <div id="trend-empty" class="empty" hidden>No data yet.</div>
+    <canvas id="trendChart" height="280" aria-label="Income vs Expenses by month (last 12)" role="img"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>Expenses by Category</h2>
+    <div id="cat-empty" class="empty" hidden>No data for this month.</div>
+    <canvas id="catChart" height="280" aria-label="Monthly expenses by category (selected month)" role="img"></canvas>
+  </section>
+</div>
+
+<!-- Top 4: wrapped in a card with a short caption -->
+<section class="card" style="margin-top:14px;">
+  <h2>Top Spending Categories</h2>
+  <p class="muted" id="top4Caption">Top four categories for —.</p>
+  <div class="top4-row" id="dashTop4" aria-label="Top spending categories this month"></div>
+</section>
+
+<!-- Category transactions modal (unchanged) -->
+<div class="modal-backdrop" id="catBackdrop" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="catTitle">
+    <header><h3 id="catTitle" style="margin:0">Category</h3><button id="catClose" class="btn ghost">Close</button></header>
+    <div class="body">
+      <div class="pill" id="catMeta">—</div>
+      <div class="table-wrap" style="margin-top:10px;">
+        <table><thead><tr><th>Date</th><th>Description</th><th class="right">Amount (KD)</th></tr></thead><tbody id="catTbody"></tbody></table>
+      </div>
+      <div id="catErr" class="err" style="display:none; color:#ef4444; margin-top:8px;"></div>
+    </div>
+    <footer>
+      <div class="muted" id="catHint">Showing 20 at a time.</div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <span class="pill" id="catCount">0 shown</span>
+        <button id="catMore" class="btn ghost">More</button>
+      </div>
+    </footer>
+  </div>
+</div>
 {% endblock %}
 
 {% block body_scripts %}
 <script>
-  /* ---------- Utilities ---------- */
+(function(){
+  const $ = (id)=>document.getElementById(id);
+  const esc = (s)=>String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m]));
   const fmt = (n)=>(Number(n)||0).toFixed(3);
-  const monthKey = (d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
-  function prevMonth(ym){ const [y,m]=ym.split('-').map(Number); return monthKey(new Date(y,(m-1)-1,1)); }
-  const daysInMonth=(y,m)=>new Date(y,m,0).getDate();
-  const sortYMAsc=(arr)=>arr.slice().sort();
-  const slug=(s)=> (s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  const ymKey = (d)=> `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  const firstOfMonth = (ym)=> new Date(Number(ym.slice(0,4)), Number(ym.slice(5))-1, 1);
+  const prevMonth = (ym)=> ymKey(new Date(firstOfMonth(ym).setMonth(firstOfMonth(ym).getMonth()-1)));
+  const isIncome = (cat)=> /^income(?::|$)/i.test(String(cat||'').trim());
+  const labelForYM = (ym) => (ym === ymKey(new Date()) ? 'This Month' : ym);
+  const labelForYM2 = (ym) => (ym === ymKey(new Date()) ? 'this month' : ym);
 
-  async function fetchJSON(url){
-    const res = await fetch(url, { headers:{'Accept':'application/json'} });
-    if(!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
-  }
-  function monthBucketsFromTxns(txns){
-    const buckets={};
-    for(const t of txns){ const ym=(t.date||'').slice(0,7); if(!ym) continue; buckets[ym]=(buckets[ym]||0)+(Number(t.amount_kd)||0); }
-    const keys=sortYMAsc(Object.keys(buckets)); return { keys, totals: keys.map(k=>buckets[k]) };
-  }
-  function buildCategorySeries(txns){
-    const map={};
-    for(const t of txns){
-      const ym=(t.date||'').slice(0,7); if(!ym) continue; const cat=t.category;
-      if(!map[cat]) map[cat]={}; map[cat][ym]=(map[cat][ym]||0)+(Number(t.amount_kd)||0);
-    } return map;
-  }
-  const filterMonth=(txns,ym)=>txns.filter(t=>(t.date||'').slice(0,7)===ym);
-  const destroyChart=(c)=>{ if(c&&c.destroy){ try{ c.destroy(); }catch(e){} } };
 
-  /* ---------- Elements / state ---------- */
-  const catEmpty=document.getElementById('cat-empty');
-  const top5Empty=document.getElementById('top5-empty');
-  const top5Body=document.getElementById('top5Body');
-  const top3Share=document.getElementById('top3Share');
+  let all=[], months=[], activeYM='', catChart=null, trendChart=null;
 
-  const momEmpty=document.getElementById('mom-empty');
-  const momOverall=document.getElementById('momOverall');
-  const momBody=document.getElementById('momBody');
-
-  let allTxns=[], monthKeysAsc=[], catSeriesMap={};
-  let catChart;
-
-  /* ---------- Category modal ---------- */
-  const catBackdrop=document.getElementById('catBackdrop');
-  const catCloseBtn=document.getElementById('catClose');
-  const catTitle=document.getElementById('catTitle');
-  const catMeta=document.getElementById('catMeta');
-  const catTbody=document.getElementById('catTbody');
-  const catErr=document.getElementById('catErr');
-  const catCount=document.getElementById('catCount');
-  const catMore=document.getElementById('catMore');
-
-  const catState={ category:'', month:'', rows:[], shown:0, pageSize:20 };
-  const catOpen=()=>{ catBackdrop.classList.add('open'); catBackdrop.setAttribute('aria-hidden','false'); };
-  const catClose=()=>{ catBackdrop.classList.remove('open'); catBackdrop.setAttribute('aria-hidden','true'); };
-  catCloseBtn?.addEventListener('click',catClose);
-  catBackdrop?.addEventListener('click',(e)=>{ if(e.target===catBackdrop) catClose(); });
-
-  function catRowHTML(t){
-    const esc=(s)=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-    return `<tr><td>${t.date||''}</td><td class="col-name" title="${esc(t.name)}">${esc(t.name)}</td><td class="right">${fmt(t.amount_kd)}</td></tr>`;
-  }
-  function catRenderNext(){
-    catErr.style.display='none';
-    const start=catState.shown, end=Math.min(start+catState.pageSize,catState.rows.length);
-    if(start>=end) return;
-    const slice=catState.rows.slice(start,end);
-    catTbody.insertAdjacentHTML('beforeend', slice.map(catRowHTML).join(''));
-    catState.shown=end;
-    catCount.textContent=`${catState.shown} shown`;
-    catMore.style.display = catState.shown < catState.rows.length ? 'inline-block' : 'none';
-  }
-  catMore?.addEventListener('click',catRenderNext);
-
-  function openCategoryTransactions(category, currentYM){
-    catState.category=category; catState.month=currentYM;
-    catState.rows = allTxns
-      .filter(t=>t.category===category && (t.date||'').slice(0,7)===currentYM)
-      .sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (b.id||0)-(a.id||0));
-    catTbody.innerHTML=''; catState.shown=0;
-    catTitle.textContent=`Transactions — ${category}`;
-    catMeta.textContent=`${category} • ${currentYM}`;
-    catCount.textContent=`0 shown`;
-    if(catState.rows.length===0){ catErr.textContent='No transactions for this category in the selected month.'; catErr.style.display='block'; }
-    else{ catRenderNext(); }
-    catOpen();
+  async function loadAll(){
+    const res = await fetch('/api/transactions', {headers:{Accept:'application/json'}});
+    if(!res.ok) throw new Error('Failed to load');
+    all = await res.json();
   }
 
-  /* ---------- KPIs / charts ---------- */
-  function calcKPIsForMonth(txns, ym){
-    const [y,m]=ym.split('-').map(Number);
-    const total=txns.reduce((s,t)=>s+(Number(t.amount_kd)||0),0);
-    const avg=(y&&m)? total/daysInMonth(y,m):0;
-    const byCat=groupByCategory(txns);
-    const top=Object.entries(byCat).sort((a,b)=>b[1]-a[1])[0]||['—',0];
-    return { total, avg, topCat:top[0], topVal:top[1] };
-  }
-  function updateKPIsFor(ym, monthTxns){
-    const { inc, exp, remaining } = monthTotals(allTxns, ym);
-    document.getElementById('kpi-income').textContent    = `KD ${fmt(inc)}`;
-    document.getElementById('kpi-expenses').textContent  = `KD ${fmt(exp)}`;
-    document.getElementById('kpi-remaining').textContent = `KD ${fmt(Math.max(remaining,0))}`;
-
-    const prevYM = prevMonth(ym);
-    const prev   = monthTotals(allTxns, prevYM);
-    const dInc   = pctChange(inc, prev.inc);
-    const dExp   = pctChange(exp, prev.exp);
-    const dRem   = pctChange(remaining, prev.remaining);
-
-    // For Income & Remaining, up = good; for Expenses, up = bad
-    document.getElementById('kpi-income-delta').innerHTML    = deltaHTML(dInc, /*goodWhenUp=*/true);
-    document.getElementById('kpi-expenses-delta').innerHTML  = deltaHTML(dExp, /*goodWhenUp=*/false);
-    document.getElementById('kpi-remaining-delta').innerHTML = deltaHTML(dRem, /*goodWhenUp=*/true);
+  function monthsFromTxns(){
+    const set = new Set();
+    for(const t of all){ const ym=(t.date||'').slice(0,7); if(ym) set.add(ym); }
+    const keys = Array.from(set).sort();
+    months = keys.slice().reverse();
+    const sel = $('selYM');
+    sel.innerHTML = months.map(m=>`<option value="${m}">${m}</option>`).join('');
+    const cur = ymKey(new Date());
+    activeYM = months.includes(cur) ? cur : (months[0] || '');
+    sel.value = activeYM;
   }
 
+  function totalsForMonth(ym){
+    let inc=0, exp=0;
+    for(const t of all){
+      if((t.date||'').slice(0,7)!==ym) continue;
+      const v = +t.amount_kd || 0;
+      if(isIncome(t.category)) inc += v; else exp += v;
+    }
+    return { inc, exp, remaining: inc-exp };
+  }
 
+  function drawHero(){
+    const { inc, exp, remaining } = totalsForMonth(activeYM);
+    $('kpiMonth').textContent = labelForYM(activeYM);
+    $('kpiIncome').textContent = `KD ${fmt(inc)}`;
+    $('kpiExpenses').textContent = `KD ${fmt(exp)}`;
+    $('kpiRemaining').textContent = `KD ${fmt(Math.max(remaining,0))}`;
+  }
 
-  const BRAND_COLORS=['#3b82f6','#10b981','#f59e0b','#6366f1','#22c55e','#ef4444','#a855f7','#14b8a6','#eab308','#f97316'];
+  function destroy(c){ if(c && c.destroy){ try{ c.destroy(); }catch{} } }
 
-  function updateDonutFor(ym, monthTxns){
-    const byCat=groupByCategory(monthTxns);
+  function drawDonut(){
+    const byCat={};
+    for(const t of all){
+      if((t.date||'').slice(0,7)!==activeYM) continue;
+      if(isIncome(t.category)) continue;
+      const k=t.category||'Uncategorized';
+      byCat[k]=(byCat[k]||0)+(Number(t.amount_kd)||0);
+    }
     const labels=Object.keys(byCat), values=Object.values(byCat);
-    const canvas=document.getElementById('catChart');
-    destroyChart(catChart);
-    if(values.length===0){ catEmpty.hidden=false; return; }
-    catEmpty.hidden=true;
-    const colors=labels.map((_,i)=>BRAND_COLORS[i%BRAND_COLORS.length]);
+    destroy(catChart);
+    $('cat-empty').hidden = values.length>0;
+    if(!values.length) return;
+
+    const COLORS=['#06b6d4','#3b82f6','#10b981','#a855f7','#ef4444','#14b8a6','#eab308','#6366f1','#22c55e','#f97316'];
+    const canvas = $('catChart');
     canvas.style.cursor='pointer';
-    catChart=new Chart(canvas,{
+    catChart = new Chart(canvas,{
       type:'doughnut',
-      data:{ labels, datasets:[{ label:'KD', data:values, backgroundColor:colors, borderWidth:0 }] },
+      data:{ labels, datasets:[{ data:values, backgroundColor: labels.map((_,i)=>COLORS[i%COLORS.length]), borderWidth:0 }]},
       options:{
-        responsive:true, plugins:{ legend:{ position:'bottom' } },
+        responsive:true,
+        plugins:{ legend:{ position:'bottom' } },
         onClick:(evt,els,chart)=>{
           let idx=null;
           if(els?.length) idx=els[0].index??els[0].dataIndex;
@@ -386,176 +257,117 @@
             if(pts.length) idx=pts[0].index??pts[0].dataIndex;
           }
           if(idx==null) return;
-          openCategoryTransactions(chart.data.labels[idx], currentYM);
+          openCategoryTransactions(chart.data.labels[idx], activeYM);
         }
       }
     });
   }
 
-  function updateTop5For(ym, monthTxns){
-    const entries=Object.entries(groupByCategory(monthTxns)).sort((a,b)=>b[1]-a[1]);
-    if(entries.length===0){ top5Empty.hidden=false; top3Share.textContent=''; return; }
-    top5Empty.hidden=true;
-    const total=entries.reduce((s,[,v])=>s+v,0);
-    for(const [cat,val] of entries.slice(0,5)){
-      top5Body.insertAdjacentHTML('beforeend', `<tr><td>${cat}</td><td class="right">KD ${fmt(val)}</td><td class="right">${(total?val/total*100:0).toFixed(1)}%</td></tr>`);
+  function last12Series(){
+    const buckets={};
+    for(const t of all){
+      const ym=(t.date||'').slice(0,7); if(!ym) continue;
+      buckets[ym] ||= {inc:0,exp:0};
+      const v=+t.amount_kd||0;
+      if(isIncome(t.category)) buckets[ym].inc+=v; else buckets[ym].exp+=v;
     }
-    const top3=entries.slice(0,3).reduce((s,[,v])=>s+v,0);
-    top3Share.textContent=`Top 3 categories = ${(total?top3/total*100:0).toFixed(1)}% of selected month spend.`;
+    const keys=Object.keys(buckets).sort();
+    const last=keys.slice(Math.max(0,keys.length-12));
+    return { labels:last, income:last.map(k=>buckets[k].inc), expenses:last.map(k=>buckets[k].exp) };
   }
 
-  function momPct(curr,prev){ if(prev===0 && curr>0) return Infinity; if(prev===0) return 0; return ((curr-prev)/prev)*100; }
-  let sparkChartsMap={};
-  function renderSparkline(id,labels,values){
-    const el=document.getElementById(id); if(!el) return;
-    if(sparkChartsMap[id]){ try{ sparkChartsMap[id].destroy(); }catch{} }
-    sparkChartsMap[id]=new Chart(el,{ type:'line',
-      data:{ labels, datasets:[{ data:values, pointRadius:0, tension:.3, borderColor:'#3b82f6' }] },
-      options:{ responsive:false, plugins:{legend:{display:false}, tooltip:{enabled:false}}, elements:{line:{borderWidth:1.5}}, scales:{x:{display:false},y:{display:false,beginAtZero:true}} }});
-  }
-  function sparkSeriesFor(cat,win=12){
-    const keys=monthKeysAsc, start=Math.max(0,keys.length-win), labels=keys.slice(start);
-    const vals=labels.map(k=> (catSeriesMap[cat]&&catSeriesMap[cat][k]) ? catSeriesMap[cat][k] : 0);
-    return { labels, vals };
-  }
-  function updateMoMFor(ym, monthTxns, prevTxns){
-    const prevYM=prevMonth(ym);
-    const totalNow=monthTxns.reduce((s,t)=>s+(Number(t.amount_kd)||0),0);
-    const totalPrev=prevTxns.reduce((s,t)=>s+(Number(t.amount_kd)||0),0);
-    const p=momPct(totalNow,totalPrev);
-    const sign=p>0?'+':''; const cls=p>0?'delta-neg':(p<0?'delta-pos':'');
-    const txt=(p===Infinity)?'new':`${sign}${isFinite(p)?p.toFixed(1):'—'}%`;
-    momOverall.innerHTML=`Overall: KD ${fmt(totalPrev)} → KD ${fmt(totalNow)} <span class="${cls}">(${txt})</span>`;
-    momEmpty.hidden = !(totalNow===0 && totalPrev===0);
-
-    const nowMap=groupByCategory(monthTxns), prevMap=groupByCategory(prevTxns);
-    const cats=Array.from(new Set([...Object.keys(nowMap),...Object.keys(prevMap)])).sort();
-    const rows=cats.map(cat=>({ cat, curr:nowMap[cat]||0, prev:prevMap[cat]||0 })).sort((a,b)=>b.curr-a.curr);
-
-    const body=document.getElementById('momBody'); body.innerHTML='';
-    if(rows.length===0){ momEmpty.hidden=false; return; }
-    momEmpty.hidden=true;
-
-    for(const r of rows){
-      const p=momPct(r.curr,r.prev);
-      const sign=p>0?'+':''; const cls=p>0?'delta-neg':(p<0?'delta-pos':'');
-      const txt=(p===Infinity)?'new':`${sign}${isFinite(p)?p.toFixed(1):'—'}%`;
-      const id=`spark-${slug(r.cat)}`;
-      body.insertAdjacentHTML('beforeend',
-        `<tr>
-          <td>${r.cat}</td>
-          <td class="right">KD ${fmt(r.curr)}</td>
-          <td class="right">KD ${fmt(r.prev)}</td>
-          <td class="right" style="width:120px;"><canvas id="${id}" width="120" height="30"></canvas></td>
-          <td class="right"><span class="${cls}">${txt}</span></td>
-        </tr>`);
-      const {labels,vals}=sparkSeriesFor(r.cat,12);
-      renderSparkline(id,labels,vals);
-    }
-  }
-
-  /* ---------- Page load ---------- */
-  let currentYM = '';
-  (async ()=>{
-    allTxns = await fetchJSON('/api/transactions');
-    const { keys } = monthBucketsFromTxns(allTxns);
-    monthKeysAsc = keys;
-    catSeriesMap = buildCategorySeries(allTxns);
-
-    // choose current month (or latest available)
-    const cur = monthKey(new Date());
-    currentYM = keys.includes(cur) ? cur : (keys[keys.length-1] || cur);
-
-    drawTrend(last12Series(allTxns));
-    const monthTxns = filterMonth(allTxns, currentYM);
-    updateKPIsFor(currentYM, monthTxns);
-    updateDonutFor(currentYM, monthTxns);
-    updateTop5For(currentYM, monthTxns);
-    const prevYM = prevMonth(currentYM);
-    updateMoMFor(currentYM, monthTxns, filterMonth(allTxns, prevYM));
-  })();
-
-  // Treat category "Income" (case-insensitive) as income; everything else is expense
-  const isIncome = (cat) => /^income(?::|$)/i.test(String(cat || '').trim());
-  
-  // Expenses-only grouping
-  function groupByCategory(txns){
-    const map = {};
-    for (const t of txns){
-      if (isIncome(t.category)) continue;                  // exclude income rows
-      map[t.category || 'Uncategorized'] = (map[t.category || 'Uncategorized'] || 0) + (Number(t.amount_kd) || 0);
-    }
-    return map;
-  }
-
-  // Split a month into income vs expenses + remaining
-  function monthTotals(txns, ym){
-    let inc = 0, exp = 0;
-    for (const t of txns){
-      if ((t.date || '').slice(0,7) !== ym) continue;
-      const v = Number(t.amount_kd) || 0;
-      if (isIncome(t.category)) inc += v; else exp += v;
-    }
-    return { inc, exp, remaining: inc - exp };
-  }
-
-  // Build last-12 months series of income vs expenses
-  function last12Series(allTxns){
-    const buckets = {}; // ym -> {inc,exp}
-    for (const t of allTxns){
-      const ym = (t.date || '').slice(0,7); if (!ym) continue;
-      if (!buckets[ym]) buckets[ym] = {inc:0, exp:0};
-      const v = Number(t.amount_kd) || 0;
-      if (isIncome(t.category)) buckets[ym].inc += v; else buckets[ym].exp += v;
-    }
-    const keys = Object.keys(buckets).sort(); // asc
-    const last = keys.slice(Math.max(0, keys.length - 12));
-    return {
-      labels: last,
-      income: last.map(k => buckets[k].inc),
-      expenses: last.map(k => buckets[k].exp)
-    };
-  }
-
-  let trendChart;
-  function drawTrend(series){
-    if (trendChart) try{ trendChart.destroy(); }catch(e){}
-    const ctx = document.getElementById('trendChart');
-    const hasData = (series.income.some(v=>v>0) || series.expenses.some(v=>v>0));
-    document.getElementById('trend-empty').hidden = hasData;
-    if (!hasData) return;
-
-    trendChart = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: series.labels,
-        datasets: [
-          { label: 'Income',   data: series.income,   borderColor:'#16a34a', tension:0.25, pointRadius:3 },
-          { label: 'Expenses', data: series.expenses, borderColor:'#ef4444', tension:0.25, pointRadius:3 }
+  function drawTrend(){
+    const s = last12Series();
+    destroy(trendChart);
+    const hasData = (s.income.some(v=>v>0) || s.expenses.some(v=>v>0));
+    $('trend-empty').hidden = hasData;
+    if(!hasData) return;
+    trendChart = new Chart($('trendChart'),{
+      type:'line',
+      data:{
+        labels: s.labels,
+        datasets:[
+          { label:'Income',   data:s.income,   borderColor:'#10b981', tension:.3, pointRadius:3 },
+          { label:'Expenses', data:s.expenses, borderColor:'#ef4444', tension:.3, pointRadius:3 }
         ]
       },
-      options: {
-        responsive:true,
-        plugins:{ legend:{ display:true } },
-        scales:{ y:{ beginAtZero:true, title:{ display:true, text:'KD' } } }
-      }
+      options:{ responsive:true, plugins:{ legend:{ display:true } }, scales:{ y:{ beginAtZero:true, title:{display:true, text:'KD'} } } }
     });
   }
 
-  function pctChange(curr, prev){
-    if (prev === 0 && curr > 0) return Infinity;
-    if (prev === 0) return 0;
-    return ((curr - prev) / prev) * 100;
-  }
-  function deltaHTML(pct, goodWhenUp){
-    if (!isFinite(pct)) return `<span class="kpi-delta pos">new</span>`;
-    const sign = pct>0?'+':(pct<0?'-':'');
-    const val  = Math.abs(pct).toFixed(1) + '%';
-    const isPos = pct===0?null:(goodWhenUp ? pct>0 : pct<0);
-    const cls = pct===0 ? 'neu' : (isPos ? 'pos' : 'neg');
-    const arrow = pct===0 ? '↔' : (pct>0?'↑':'↓');
-    return `<span class="kpi-delta ${cls}">${arrow} ${sign}${val} vs last month</span>`;
+  /* Top 4 (with caption text) */
+  function drawTop4(){
+    const wrap = $('dashTop4'); if(!wrap) return;
+    $('top4Caption').textContent = `Your four highest spending categories for ${labelForYM2(activeYM)}.`;
+    const rows = all.filter(t => !isIncome(t.category) && (t.date||'').slice(0,7)===activeYM);
+    const byCat = {};
+    rows.forEach(t=> { const k=t.category||'Uncategorized'; byCat[k]=(byCat[k]||0)+(+t.amount_kd||0); });
+    const top4 = Object.entries(byCat).sort((a,b)=> b[1]-a[1]).slice(0,4);
+
+    if (!top4.length){
+      wrap.innerHTML = `<div class="empty" style="grid-column:1/-1">No expenses this month.</div>`;
+      return;
+    }
+    wrap.innerHTML = top4.map(([name,val],i)=>{
+      const hue = 190 + i*16;
+      return `
+        <div class="mini-kpi">
+          <div class="head">
+            <span class="dot" style="background:hsl(${hue} 80% 45%);box-shadow:0 0 0 3px hsl(${hue} 92% 90% / .6)"></span>
+            <div class="title">${esc(name)}</div>
+          </div>
+          <div class="amt">KD ${fmt(val)}</div>
+        </div>`;
+    }).join('');
   }
 
+  /* Modal wiring (unchanged) */
+  const catBackdrop=$('catBackdrop'), catClose=$('catClose'), catTbody=$('catTbody');
+  const catTitle=$('catTitle'), catMeta=$('catMeta'), catErr=$('catErr'), catCount=$('catCount'), catMore=$('catMore');
+  const state={ rows:[], shown:0, pageSize:20 };
+  function catOpen(){ catBackdrop.classList.add('open'); catBackdrop.setAttribute('aria-hidden','false'); }
+  function catCloseFn(){ catBackdrop.classList.remove('open'); catBackdrop.setAttribute('aria-hidden','true'); }
+  catClose?.addEventListener('click',catCloseFn);
+  catBackdrop?.addEventListener('click',(e)=>{ if(e.target===catBackdrop) catCloseFn(); });
+  function rowHTML(t){
+    const s=(x)=>String(x||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    return `<tr><td>${t.date||''}</td><td class="col-name" title="${s(t.name)}">${s(t.name)}</td><td class="right">${fmt(t.amount_kd)}</td></tr>`;
+  }
+  function renderNext(){
+    const start=state.shown, end=Math.min(start+state.pageSize, state.rows.length);
+    if(start>=end) return;
+    catTbody.insertAdjacentHTML('beforeend', state.rows.slice(start,end).map(rowHTML).join(''));
+    state.shown=end; catCount.textContent=`${state.shown} shown`;
+    catMore.style.display = state.shown < state.rows.length ? 'inline-block' : 'none';
+  }
+  catMore?.addEventListener('click',renderNext);
+  function openCategoryTransactions(category, ym){
+    state.rows = all.filter(t=>!isIncome(t.category) && t.category===category && (t.date||'').slice(0,7)===ym)
+                    .sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (b.id||0)-(a.id||0));
+    catTbody.innerHTML=''; state.shown=0;
+    catTitle.textContent=`Transactions — ${category}`;
+    catMeta.textContent=`${category} • ${ym}`;
+    catCount.textContent='0 shown';
+    catErr.style.display = state.rows.length ? 'none' : 'block';
+    catErr.textContent = state.rows.length ? '' : 'No transactions for this category in the selected month.';
+    renderNext(); catOpen();
+  }
+
+  async function init(){
+    await loadAll();
+    monthsFromTxns();
+    drawHero();
+    drawDonut();
+    drawTrend();
+    drawTop4();
+  }
+
+  init().then(()=>{
+    $('selYM')?.addEventListener('change', ()=>{
+      activeYM = $('selYM').value;
+      drawHero(); drawDonut(); drawTop4();
+    });
+  }).catch(console.error);
+})();
 </script>
 {% endblock %}

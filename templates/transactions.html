@@ -1,20 +1,63 @@
 {% extends "base.html" %}
 
-{% block title %}Expense Tracker — Transactions Manager{% endblock %}
-{% block breadcrumb %}<a href="{{ url_for('dashboard') }}">Dashboard</a> / Transactions Manager{% endblock %}
+{% block title %}Personal Finance — Transactions{% endblock %}
+{% block breadcrumb %}Transactions{% endblock %}
+
+{% block head_scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+{% endblock %}
 
 {% block extra_css %}
 <style>
-  /* Layout */
+  :root{
+    /* Pink theme */
+    --txn-pink:#db2777;       /* rose-600 */
+    --txn-pink-600:#f472b6;   /* pink-400 */
+  }
+
+  /* Page header */
+  .hero h1{font-size:34px;margin:0 0 6px;font-weight:800;}
+  .hero p{color:var(--muted);margin:0;}
+  .hero-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .input{height:var(--control-h);border-radius:12px;border:1px solid var(--border);background:#fff;padding:0 10px}
+  .select-compact{width:140px;min-width:140px;padding-right:18px}
+
+  /* KPI hero (pink) */
+  .kpi-hero{
+    background:linear-gradient(135deg,var(--txn-pink),var(--txn-pink-600));
+    color:#fff;border-radius:16px;padding:22px;
+    border:1px solid rgba(255,255,255,.15);box-shadow:var(--shadow);
+    display:flex;align-items:center;justify-content:space-between;gap:20px;
+  }
+  .kpi-left .label{font-weight:700;opacity:.95;}
+  .kpi-left .desc{margin:6px 0 0;color:rgba(255,255,255,.9)}
+  .kpi-left .stats{margin-top:14px;display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:16px;}  
+  @media(min-width:900px){ .kpi-left .stats{ grid-template-columns:repeat(3, minmax(0,1fr)); } }
+  @media(max-width:520px){  .kpi-left .stats{ grid-template-columns:1fr; } }
+
+  .kpi-left .stat{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:14px;}
+  .kpi-left .cap{font-size:12.5px;opacity:.95;font-weight:800;letter-spacing:.15px}
+  .kpi-left .num{font-size:34px;font-weight:900;margin-top:6px;letter-spacing:.2px}
+  .kpi-left .sub{margin-top:6px;font-weight:700;opacity:.95}
+  .kpi-ic{width:64px;height:64px;border-radius:16px;background:rgba(219,39,119,.18);
+    display:grid;place-items:center;font-size:26px}
+
+  /* Grid + cards */
   .grid{display:grid;grid-template-columns:1fr;gap:16px}
+  .card > * + *{margin-top:12px;}
 
   /* Form layout */
   .form{display:grid;gap:12px}
-  .row-3{display:grid;grid-template-columns:150px 170px 90px;gap:12px;align-items:end}
+  .row-3{display:grid;grid-template-columns:150px 170px 110px;gap:12px;align-items:end}
   @media(max-width:720px){.row-3{grid-template-columns:1fr}}
   #category{min-width:170px}
   input[type="date"]{min-width:140px}
-  input[name="amount_kd"]{min-width:90px}
+  input[name="amount_kd"]{min-width:110px}
+
+  /* Buttons */
+  .btn.pink{background:var(--txn-pink);color:#fff}
+  .btn.pink:hover{filter:saturate(1.05) brightness(.98)}
 
   /* Table */
   .table-wrap{overflow:auto;max-height:600px}
@@ -25,85 +68,115 @@
   #txn-table .col-amt{width:160px}
   #txn-table .col-actions{width:120px;white-space:nowrap}
   #txn-table .col-name{min-width:240px}
-  #txn-table tbody tr:nth-child(even){background:#fafcff}
+  #txn-table tbody tr:nth-child(even){background:#fff7fb}
   #txn-table thead th.right, #txn-table thead th.col-actions{ text-align:right; }
   td.right,td.col-amt{ text-align:right; font-variant-numeric:tabular-nums }
-  tbody tr:hover{background:#f5f8ff}
+  tbody tr:hover{background:#ffe9f4}
 
   /* “More” row */
   .more-wrap{display:none;justify-content:center;padding:14px 8px 18px;border-top:1px dashed var(--border);background:transparent}
   .more-wrap.show{display:flex}
 
-  /* Consistent vertical rhythm inside cards */
-  .card > * + * { margin-top:12px; }
-
-  /* ----- Modals (single scroller, tidy sticky header, visible footer) ----- */
-  :root{
-    --modal-head:56px;     /* header height incl. borders/padding */
-    --modal-foot:106px;    /* enough for two rows of controls */
-  }
-  .modal-backdrop{
-    position:fixed; inset:0; display:none;
-    align-items:center; justify-content:center;
-    padding:24px; background:rgba(15,23,42,.45); backdrop-filter:blur(2px); z-index:1000;
-  }
+  /* ----- Modals (unchanged mechanics, styled like other pages) ----- */
+  :root{ --modal-head:56px; --modal-foot:106px; }
+  .modal-backdrop{position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    padding:24px; background:rgba(15,23,42,.45); backdrop-filter:blur(2px); z-index:1000;}
   .modal-backdrop.open{ display:flex; }
+  .modal{width:min(920px,96vw);max-height:85vh;background:#fff;border:1px solid var(--border);
+    border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+  .modal header{height:var(--modal-head);min-height:var(--modal-head);padding:12px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:space-between;background:#fff}
+  .modal .body{position:relative;flex:1 1 auto;overflow:auto;max-height:calc(85vh - var(--modal-head) - var(--modal-foot));
+    padding:12px;background:#fff}
+  .modal .body::before{content:"";position:sticky;top:0;z-index:2;display:block;height:12px;margin:-12px -12px 0;background:#fff}
+  .modal footer{padding:20px 12px 12px;border-top:1px solid var(--border);background:#fff;height:var(--modal-foot);min-height:var(--modal-foot)}
+  .modal .table-wrap{overflow:visible;max-height:none}
+  .modal .body thead th{position:sticky;top:0;background:#fff;z-index:1;box-shadow:0 1px 0 0 var(--border)}
 
-  .modal{
-    width:min(920px,96vw);
-    max-height:85vh;
-    background:#fff; border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow);
-    display:flex; flex-direction:column; overflow:hidden;
-  }
-  .modal header{
-    height:var(--modal-head); min-height:var(--modal-head);
-    padding:12px; border-bottom:1px solid var(--border);
-    display:flex; align-items:center; justify-content:space-between; background:#fff;
-  }
-  .modal .body{
-    position:relative;
-    flex:1 1 auto;
-    overflow:auto;                   /* the ONLY scroller */
-    max-height:calc(85vh - var(--modal-head) - var(--modal-foot));
-    padding:12px; background:#fff;
-  }
-  /* White "cap" under the modal header so sticky thead never reveals rows in the gap */
-  .modal .body::before{
-    content:"";
-    position:sticky; top:0; z-index:2;
-    display:block; height:12px; margin:-12px -12px 0; background:#fff;
-  }
-  .modal footer{
-    padding:20px 12px 12px;
-    border-top:1px solid var(--border);
-    background:#fff;
-    height:var(--modal-foot); min-height:var(--modal-foot);
-  }
-
-  /* Inner table must not create its own scrollbar */
-  .modal .table-wrap{ overflow:visible; max-height:none; }
-
-  /* Sticky table header inside the scrolling body */
-  .modal .body thead th{
-    position:sticky; top:0; background:#fff; z-index:1; box-shadow:0 1px 0 0 var(--border);
-  }
-
-  /* Z-index stacking for multiple modals */
+  /* Stacking for multiple modals */
   #confirmBackdrop{ z-index:1200; }
   #editBackdrop{ z-index:1100; }
   #dupBackdrop, #previewBackdrop{ z-index:1000; }
+
+  /* subtle separator between hero and main grid */
+  .hero-sep{
+    height:2px; border:0; margin:16px 0 8px;
+    background:linear-gradient(90deg,rgba(0,0,0,0),rgba(219,39,119,.35),rgba(0,0,0,0));
+    }
 </style>
 {% endblock %}
 
 {% block content %}
+
+<!-- Header -->
+<section class="hero" style="margin:8px 0 14px;">
+  <div class="hero-head">
+    <div>
+      <h1>Transactions</h1>
+      <p>Add, import, and manage your records</p>
+    </div>
+    <div class="actions">
+      <select id="kpiRangeSel" class="input select-compact" aria-label="Select time range for KPIs">
+        <option value="30" selected>Last 30 days</option>
+        <option value="90" >Last 90 days</option>
+        <option value="365">Last 12 months</option>
+        <option value="all">All time</option>
+      </select>
+    </div>
+  </div>
+</section>
+
+<!-- KPI hero (Top 3 most-repeated transactions by description) -->
+<section class="kpi-hero card" aria-label="Most repeated transactions">
+  <div class="kpi-left">
+    <div class="label">Most Repeated — <span id="kpiRangeLabel">Last 90 days</span></div>
+    <p class="desc">These are your three most-repeated transactions (by description). Helpful for spotting subscriptions and habits.</p>
+    <div class="stats">
+      <div class="stat">
+        <div class="cap" id="t1Name">—</div>
+        <div class="num"><span id="t1Count">0</span>×</div>
+        <div class="sub" id="t1Sum">KD 0.000 total</div>
+      </div>
+      <div class="stat">
+        <div class="cap" id="t2Name">—</div>
+        <div class="num"><span id="t2Count">0</span>×</div>
+        <div class="sub" id="t2Sum">KD 0.000 total</div>
+      </div>
+      <div class="stat">
+        <div class="cap" id="t3Name">—</div>
+        <div class="num"><span id="t3Count">0</span>×</div>
+        <div class="sub" id="t3Sum">KD 0.000 total</div>
+      </div>
+      <div class="stat">
+        <div class="cap" id="t4Name">—</div>
+        <div class="num"><span id="t4Count">0</span>×</div>
+        <div class="sub" id="t4Sum">KD 0.000 total</div>
+      </div>
+      <div class="stat">
+        <div class="cap" id="t5Name">—</div>
+        <div class="num"><span id="t5Count">0</span>×</div>
+        <div class="sub" id="t5Sum">KD 0.000 total</div>
+      </div>
+      <div class="stat">
+        <div class="cap" id="t6Name">—</div>
+        <div class="num"><span id="t6Count">0</span>×</div>
+        <div class="sub" id="t6Sum">KD 0.000 total</div>
+      </div>
+    </div>
+  </div>
+  <div class="kpi-ic" aria-hidden="true">💳</div>
+</section>
+
+<hr class="hero-sep">
+
+<!-- Data lists used across the page -->
 <datalist id="category-list">
   {% for c in categories %}<option value="{{ c.name }}"></option>{% endfor %}
 </datalist>
-<!-- description suggestions -->
 <datalist id="desc-list"></datalist>
 
 <div class="grid">
-  <!-- ADD (moved above Recent) -->
+  <!-- ADD -->
   <section class="card">
     <h2>Add Transaction</h2>
 
@@ -127,7 +200,7 @@
               list="desc-list" required />
       </label>
       <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="submit" class="btn primary">Add</button>
+        <button type="submit" class="btn pink">Add</button>
         <button type="button" class="btn link" onclick="location.href='{{ url_for('transactions') }}'">Reset</button>
       </div>
     </form>
@@ -137,7 +210,7 @@
       <summary><strong>Manage Categories</strong></summary>
       <div class="cat-inline" style="display:flex;gap:10px;align-items:center;">
         <input type="text" id="new-cat" placeholder="New category" />
-        <button type="button" id="btn-add-cat" class="btn primary">Add</button>
+        <button type="button" id="btn-add-cat" class="btn pink">Add</button>
       </div>
 
       {% if categories and categories|length > 0 %}
@@ -169,7 +242,7 @@
       <form id="uploadForm" method="post" action="/transactions/upload-preview" enctype="multipart/form-data">
         <div class="upload-row" style="display:flex;gap:10px;align-items:center;">
           <input type="file" name="file" id="fileInput" accept=".csv,.xlsx,.xls" required />
-          <button type="submit" class="btn primary">Preview &amp; Import</button>
+          <button type="submit" class="btn pink">Preview &amp; Import</button>
           <span id="uploadErr" class="err" style="display:none;"></span>
         </div>
       </form>
@@ -177,7 +250,7 @@
 
     <!-- Import from Messages -->
     <details class="card" style="margin-top:14px;">
-      <summary><strong>Import from Messages (KFH)</strong></summary>
+      <summary><strong>Import from Messages</strong></summary>
       <form id="msgForm" novalidate>
         <div class="row-3">
           <label>Sender <input type="text" id="msgSender" value="KFH" /></label>
@@ -185,20 +258,20 @@
           <label>Limit <input type="number" id="msgLimit" min="1" step="1" value="10" /></label>
         </div>
         <div class="actions" style="display:flex;gap:8px;margin-top:8px;">
-          <button type="button" id="btnMsgPreview" class="btn primary">Preview from Messages</button>
+          <button type="button" id="btnMsgPreview" class="btn pink">Preview from Messages</button>
           <span id="msgErr" class="err" style="display:none;"></span>
         </div>
       </form>
     </details>
   </section>
 
-  <!-- RECENT (moved below Add) -->
+  <!-- RECENT -->
   <section class="card">
     <h2>Recent Transactions</h2>
 
     <div class="toolbar" style="margin:4px 0 8px;">
-      <input type="text" id="txnSearch" placeholder="Search description or category…" />
-      <select id="txnFilterCat">
+      <input type="text" id="txnSearch" class="input" placeholder="Search description or category…" />
+      <select id="txnFilterCat" class="input">
         <option value="">All categories</option>
         {% for c in categories %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
       </select>
@@ -227,7 +300,6 @@
     <p class="muted" style="margin-top:10px;">Newest first. Showing 10 at a time.</p>
   </section>
 </div>
-
 
 <!-- Preview Modal -->
 <div class="modal-backdrop" id="previewBackdrop" aria-hidden="true">
@@ -262,7 +334,7 @@
         <button id="btnUndo" class="btn ghost" disabled>Undo delete</button>
         <button id="btnReset" class="btn ghost">Reset</button>
         <button id="btnDownload" class="btn ghost">Download CSV</button>
-        <button id="btnImport" class="btn primary" disabled>Approve &amp; Import</button>
+        <button id="btnImport" class="btn pink" disabled>Approve &amp; Import</button>
       </div>
     </footer>
   </div>
@@ -293,7 +365,7 @@
     <footer>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         <button id="dupCancel" class="btn ghost">Cancel</button>
-        <button id="dupConfirm" class="btn primary">Add anyway</button>
+        <button id="dupConfirm" class="btn pink">Add anyway</button>
       </div>
     </footer>
   </div>
@@ -326,7 +398,7 @@
           <button type="submit" class="btn danger ghost">Delete</button>
         </form>
         <button id="editCancel" class="btn ghost">Cancel</button>
-        <button id="editSave" class="btn primary">Save</button>
+        <button id="editSave" class="btn pink">Save</button>
       </div>
     </footer>
   </div>
@@ -335,532 +407,600 @@
 
 {% block body_scripts %}
 <script>
-  // Shared preview cache
-  window.__previewRows = [];
+/* ---------- Pink KPI: Top 3 most-repeated transactions ---------- */
+(function(){
+  const $ = (id)=>document.getElementById(id);
+  const fmt = (n)=>(Number(n)||0).toFixed(3);
+  const isIncome = (cat)=> /^income(?::|$)/i.test(String(cat||'').trim());
+
+  let all=[];
+  async function loadAll(){
+    const res = await fetch('/api/transactions', {headers:{Accept:'application/json'}});
+    if(!res.ok) throw new Error('Failed to load');
+    all = await res.json();
+  }
+
+  function rangeFromSel(v){
+    if(v==='all') return { label:'All time', from:'' };
+    const days = Number(v)||90;
+    const d = new Date(); d.setDate(d.getDate()-days);
+    return { label:`Last ${days} days`, from:d.toISOString().slice(0,10) };
+  }
+
+  function topRepeated(rangeVal){
+    const {from} = rangeFromSel(rangeVal);
+    const rows = all.filter(t=>{
+      if(isIncome(t.category)) return false;        // focus on spending habits
+      if(!from) return true;
+      return (t.date||'') >= from;
+    });
+
+    const map = Object.create(null); // key = normalized name
+    for(const t of rows){
+      const raw = String(t.name||'').trim();
+      if(!raw) continue;
+      const key = raw.toLowerCase();
+      if(!map[key]) map[key] = { name: raw, count:0, sum:0 };
+      map[key].count += 1;
+      map[key].sum += (+t.amount_kd||0);
+    }
+    return Object.values(map)
+      .sort((a,b)=> b.count - a.count || b.sum - a.sum)
+      .slice(0,6);
+  }
+
+  function paint(top){
+    const slots = [
+      { n: 't1Name', c: 't1Count', s: 't1Sum' },
+      { n: 't2Name', c: 't2Count', s: 't2Sum' },
+      { n: 't3Name', c: 't3Count', s: 't3Sum' },
+      { n: 't4Name', c: 't4Count', s: 't4Sum' },
+      { n: 't5Name', c: 't5Count', s: 't5Sum' },
+      { n: 't6Name', c: 't6Count', s: 't6Sum' },
+    ];
+    for(let i=0;i<slots.length;i++){
+      const row = top[i];
+      document.getElementById(slots[i].n).textContent = row ? row.name : '—';
+      document.getElementById(slots[i].c).textContent = row ? row.count : '0';
+      document.getElementById(slots[i].s).textContent = row ? `KD ${fmt(row.sum)} total` : 'KD 0.000 total';
+    }
+  }
+
+  async function init(){
+    await loadAll();
+    const sel = $('kpiRangeSel');
+    const draw = ()=>{ const top=topRepeated(sel.value); paint(top); $('kpiRangeLabel').textContent = rangeFromSel(sel.value).label; };
+    draw();
+    sel?.addEventListener('change', draw);
+  }
+  init().catch(console.error);
+})();
+
+/* ---------- Existing page logic (search, modals, import, etc.) ---------- */
+/* (All your original JS is kept as-is below; only the few button classes were switched to .btn.pink) */
+
+/* ---- Shared preview cache ---- */
+window.__previewRows = [];
+
+const escapeHtml = (s)=>String(s||'')
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+  .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const fmt3 = (n)=>(Number(n)||0).toFixed(3);
+
+/* ---- Preview modal helpers ---- */
+function openPreviewModal(){ const bd=document.getElementById('previewBackdrop'); bd.classList.add('open'); bd.setAttribute('aria-hidden','false'); }
+function closePreviewModal(){ const bd=document.getElementById('previewBackdrop'); bd.classList.remove('open'); bd.setAttribute('aria-hidden','true'); }
+
+function buildPreviewRow(r){
+  const tr=document.createElement('tr');
+  const amt=(r.amount_kd!==undefined && r.amount_kd!==null && String(r.amount_kd).trim()!=='') ? fmt3(r.amount_kd):'';
+  tr.innerHTML = `
+    <td><input type="date" name="date" value="${r.date||''}" /></td>
+    <td><input type="text" name="category" list="category-list" value="${escapeHtml(r.category||'')}" /></td>
+    <td><input type="text" name="name" list="desc-list" value="${escapeHtml(r.name||'')}" /></td>
+    <td class="right"><input type="number" step="0.001" min="0" name="amount_kd" value="${amt}" style="text-align:right;width:140px;" /></td>
+    <td class="right"><button type="button" class="btn small danger" data-del>Delete</button></td>`;
+  tr.addEventListener('input', updatePreviewCounts);
+  tr.addEventListener('change', updatePreviewCounts);
+  return tr;
+}
+
+function renderPreviewTable(rows, meta){
+  const tbody=document.getElementById('previewTbody');
+  const err=document.getElementById('previewErr');
+  tbody.innerHTML='';
+  rows.forEach(r=>tbody.appendChild(buildPreviewRow(r)));
+  err.style.display='none';
+  removedStack=[]; updatePreviewCounts();
+}
+
+function rowFromTr(tr){
+  return {
+    date: tr.querySelector('input[name="date"]').value,
+    category: tr.querySelector('input[name="category"]').value.trim(),
+    name: tr.querySelector('input[name="name"]').value.trim(),
+    amount_kd: tr.querySelector('input[name="amount_kd"]').value
+  };
+}
+
+function validatePreviewRow(tr){
+  const d=tr.querySelector('input[name="date"]');
+  const c=tr.querySelector('input[name="category"]');
+  const n=tr.querySelector('input[name="name"]');
+  const a=tr.querySelector('input[name="amount_kd"]');
+  const val=parseFloat(a.value);
+  const ok=(!!d.value && !!c.value.trim() && !!n.value.trim() && !isNaN(val) && val>=0);
+  tr.classList.toggle('invalid', !ok); return ok;
+}
+
+let removedStack=[];
+function updatePreviewCounts(){
+  const tbody=document.getElementById('previewTbody');
+  const selCount=document.getElementById('selCount');
+  const removedBadge=document.getElementById('removedBadge');
+  const btnImport=document.getElementById('btnImport');
+  const rows=[...tbody.querySelectorAll('tr')];
+  const count=rows.length;
+  selCount.textContent=`${count} row${count===1?'':'s'} to import`;
+  const removed=removedStack.length;
+  removedBadge.style.display=removed?'inline-block':'none';
+  removedBadge.textContent=`${removed} removed`;
+  const allValid=count>0 && rows.every(validatePreviewRow);
+  btnImport.disabled=!allValid;
+  document.getElementById('btnUndo').disabled=(removed===0);
+}
+
+/* Default date today for add form */
+(function(){
+  const el=document.getElementById('date');
+  if(el && !el.value){
+    const now=new Date(), mm=String(now.getMonth()+1).padStart(2,'0'), dd=String(now.getDate()).padStart(2,'0');
+    el.value=`${now.getFullYear()}-${mm}-${dd}`;
+  }
+})();
+
+/* Global confirm dialog for forms with data-confirm */
+function askConfirm(message){
+  return new Promise(resolve=>{
+    const bd=document.getElementById('confirmBackdrop');
+    const msg=document.getElementById('confirmMsg');
+    const ok=document.getElementById('confirmOk');
+    const cc=document.getElementById('confirmCancel');
+    msg.textContent=message||'Are you sure?';
+    function close(v){ bd.classList.remove('open'); bd.setAttribute('aria-hidden','true');
+      ok.removeEventListener('click',onOk); cc.removeEventListener('click',onCancel); bd.removeEventListener('click',onBd); resolve(v); }
+    function onOk(){close(true)} function onCancel(){close(false)} function onBd(e){ if(e.target===bd) close(false); }
+    ok.addEventListener('click',onOk); cc.addEventListener('click',onCancel); bd.addEventListener('click',onBd);
+    bd.classList.add('open'); bd.setAttribute('aria-hidden','false');
+  });
+}
+document.addEventListener('submit', async (e)=>{
+  const f=e.target.closest('form[data-confirm]'); if(!f) return;
+  if(f.dataset.confirmed==='1') return;
+  e.preventDefault();
+  const ok=await askConfirm(f.getAttribute('data-confirm')||'Are you sure?');
+  if(ok){ f.dataset.confirmed='1'; f.submit(); }
+});
+
+/* Add Category inline */
+(function(){
+  const btn=document.getElementById('btn-add-cat'); if(!btn) return;
+  btn.addEventListener('click', async ()=>{
+    const input=document.getElementById('new-cat'); const name=(input.value||'').trim(); if(!name) return;
+    try{
+      const res=await fetch('/api/categories',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({name})});
+      if(!res.ok) throw new Error('Failed to add');
+      const cat=await res.json();
+      const sel=document.getElementById('category');
+      let opt=[...sel.options].find(o=>o.value.toLowerCase()===cat.name.toLowerCase());
+      if(!opt){ opt=document.createElement('option'); opt.value=cat.name; opt.textContent=cat.name; sel.appendChild(opt); }
+      sel.value=cat.name;
+      const tbody=document.getElementById('cat-tbody');
+      if(tbody && !tbody.querySelector(`[data-cat-row="${cat.id}"]`)){
+        const tr=document.createElement('tr'); tr.setAttribute('data-cat-row',cat.id);
+        tr.innerHTML=`<td class="col-name">${escapeHtml(cat.name)}</td>
+          <td class="right col-actions">
+            <form method="post" action="/categories/${cat.id}/delete" data-confirm="Delete category '${escapeHtml(cat.name)}'? This won't change existing transactions.">
+              <button class="btn small danger ghost" type="submit">Delete</button>
+            </form>
+          </td>`;
+        tbody.appendChild(tr);
+      }
+      input.value='';
+    }catch(e){ alert('Could not add category.'); console.error(e); }
+  });
+})();
+
+/* ---- CSV/XLSX Preview flow ---- */
+(function(){
+  const form=document.getElementById('uploadForm'); if(!form) return;
+  const fileInput=document.getElementById('fileInput');
+  const errEl=document.getElementById('uploadErr');
+  const btnClose=document.getElementById('btnCloseModal');
+  const backdrop=document.getElementById('previewBackdrop');
+  const tbody=document.getElementById('previewTbody');
+
+  tbody.addEventListener('click',(e)=>{
+    const btn=e.target.closest('[data-del]'); if(!btn) return;
+    const tr=btn.closest('tr'); const rows=[...tbody.querySelectorAll('tr')]; const idx=rows.indexOf(tr);
+    removedStack.push({row:rowFromTr(tr),index:idx}); tr.remove(); updatePreviewCounts();
+  });
+  document.getElementById('btnUndo').addEventListener('click',()=>{
+    if(!removedStack.length) return;
+    const {row,index}=removedStack.pop(); const tr=buildPreviewRow(row);
+    const rows=[...tbody.querySelectorAll('tr')]; if(index>=0 && index<rows.length) rows[index].before(tr); else tbody.appendChild(tr);
+    updatePreviewCounts();
+  });
+  document.getElementById('btnReset').addEventListener('click',()=>renderPreviewTable(window.__previewRows,null));
+  document.getElementById('btnDownload').addEventListener('click',()=>{
+    const rows=[...tbody.querySelectorAll('tr')].map(rowFromTr);
+    if(!rows.length){ const pe=document.getElementById('previewErr'); pe.textContent='Nothing to download.'; pe.style.display='block'; return; }
+    const header=['date','category','name','amount_kd'];
+    const esc=s=>{ s=String(s??''); if(s.includes('"')) s=s.replace(/"/g,'""'); if(/[",\n\r]/.test(s)) s=`"${s}"`; return s; };
+    const lines=[header.join(',')];
+    rows.forEach(r=>lines.push([r.date,r.category,r.name,(Number(r.amount_kd)||0).toFixed(3)].map(esc).join(',')));
+    const blob=new Blob(["\uFEFF"+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+    const url=URL.createObjectURL(blob); const ts=new Date(); const pad=n=>String(n).padStart(2,'0');
+    const fname=`expense-preview-${ts.getFullYear()}-${pad(ts.getMonth()+1)}-${pad(ts.getDate())}_${pad(ts.getHours())}${pad(ts.getMinutes())}.csv`;
+    const a=document.createElement('a'); a.href=url; a.download=fname; document.body.appendChild(a); a.click(); URL.revokeObjectURL(url); a.remove();
+  });
+
+  btnClose.addEventListener('click',closePreviewModal);
+  backdrop.addEventListener('click',e=>{ if(e.target===backdrop) closePreviewModal(); });
+
+  form.addEventListener('submit', async (e)=>{
+    if(!fileInput.files.length) return;
+    e.preventDefault();
+    errEl.style.display='none'; errEl.textContent='';
+    try{
+      const fd=new FormData(form);
+      const res=await fetch(form.action,{method:'POST',headers:{'Accept':'application/json','X-Requested-With':'fetch'},body:fd});
+      const ct=(res.headers.get('content-type')||'').toLowerCase();
+      let data;
+      if(ct.includes('application/json')) data=await res.json();
+      else{ const text=await res.text(); throw new Error(text.slice(0,300)||`HTTP ${res.status}`); }
+      if(!res.ok || !data.ok) throw new Error(data.error||`HTTP ${res.status}`);
+
+      window.__previewRows=data.preview_rows||data.rows||[];
+      renderPreviewTable(window.__previewRows,{skipped:data.skipped,capped:data.capped});
+      openPreviewModal();
+    }catch(err){
+      errEl.textContent = (err && err.message) ? err.message : String(err);
+      errEl.style.display = 'inline';
+    }
+  });
+
+  document.getElementById('btnImport').addEventListener('click', async ()=>{
+    const pe=document.getElementById('previewErr');
+    const tbody=document.getElementById('previewTbody');
+    const trs=[...tbody.querySelectorAll('tr')];
+    if(!trs.length){ pe.textContent='No rows to import.'; pe.style.display='block'; return; }
+    if(!trs.every(validatePreviewRow)){ pe.textContent='Please fix highlighted rows before importing.'; pe.style.display='block'; return; }
+
+    const rows = trs.map(rowFromTr);
+    const btn = document.getElementById('btnImport');
+    btn.disabled=true; btn.textContent='Importing...';
+    try{
+      const source_messages=(window.__previewRows||[])
+        .filter(r=>r.msg_hash)
+        .map(({msg_hash,sender,raw,uts})=>({msg_hash,sender,raw,uts,is_expense:true}));
+      const res=await fetch('/transactions/import-commit',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Accept':'application/json','X-Requested-With':'fetch'},
+        body:JSON.stringify({rows,source_messages})
+      });
+      const data=await res.json();
+      if(!res.ok || !data.ok) throw new Error(data.error||`HTTP ${res.status}`);
+      closePreviewModal(); location.reload();
+    }catch(err){
+      pe.textContent='Import failed: '+(err.message||String(err));
+      pe.style.display='block';
+    }finally{
+      btn.disabled=false; btn.textContent='Approve & Import';
+    }
+  });
+})();
+
+/* ---- Messages → Preview ---- */
+(function(){
+  const btn=document.getElementById('btnMsgPreview'); if(!btn) return;
+  const senderEl=document.getElementById('msgSender');
+  const sinceEl=document.getElementById('msgSince');
+  const limitEl=document.getElementById('msgLimit');
+  const msgErr=document.getElementById('msgErr');
+
+  (function initSince(){
+    if(!sinceEl.value){
+      const now=new Date(); const weekAgo=new Date(now.getFullYear(),now.getMonth(),now.getDate()-7);
+      const mm=String(weekAgo.getMonth()+1).padStart(2,'0'); const dd=String(weekAgo.getDate()).padStart(2,'0');
+      sinceEl.value=`${weekAgo.getFullYear()}-${mm}-${dd}`;
+    }
+  })();
+
+  function params(opts={}){
+    const p=new URLSearchParams();
+    const sender=(senderEl.value||'KFH').trim();
+    const since= Object.prototype.hasOwnProperty.call(opts,'since') ? opts.since : (sinceEl.value||'').trim();
+    const limit=parseInt(limitEl.value||'50',10);
+    if(sender) p.set('sender',sender);
+    if(since)  p.set('since',since);
+    if(Number.isFinite(limit)&&limit>0) p.set('limit',String(limit));
+    if(opts.maxFetch) p.set('max_fetch',String(opts.maxFetch));
+    return p;
+  }
+
+  btn.addEventListener('click', async ()=>{
+    msgErr.style.display='none'; msgErr.textContent='';
+    btn.disabled=true; btn.textContent='Fetching…';
+    async function load(p){
+      const res=await fetch('/messages/preview?'+p.toString(),{headers:{'Accept':'application/json','X-Requested-With':'fetch'}});
+      const data=await res.json();
+      if(!res.ok || !data.ok) throw new Error(data.error||`HTTP ${res.status}`);
+      const rows=data.rows||[];
+      if(!rows.length) return false;
+      window.__previewRows=rows;
+      renderPreviewTable(window.__previewRows,null);
+      openPreviewModal(); return true;
+    }
+    try{
+      if(await load(params())) return;
+      const maxFetch=Math.max((parseInt(limitEl.value||'50',10)||50)*5,2000);
+      if(await load(params({since:'',maxFetch}))) return;
+      msgErr.textContent='No rows found. Try clearing “Since”, increasing Limit, or opening the KFH conversation in Messages to pull more history locally.';
+      msgErr.style.display='inline';
+    }catch(err){
+      msgErr.textContent=err.message||String(err);
+      msgErr.style.display='inline';
+    }finally{
+      btn.disabled=false; btn.textContent='Preview from Messages';
+    }
+  });
+})();
+
+/* ---- Transactions table ---- */
+(function(){
+  const tbody=document.getElementById('txnTbody'); if(!tbody) return;
+  const btnMore=document.getElementById('btnMore'); const moreWrap=document.getElementById('moreWrap');
+  const qInput=document.getElementById('txnSearch'); const catInput=document.getElementById('txnFilterCat');
+
+  const state={q:'',cat:'',limit:10,offset:0,loading:false,hasMore:false};
+
+  const fmt3=(n)=>(Number(n)||0).toFixed(3);
+  function rowHtml(t){
+    return `<tr data-id="${t.id}">
+      <td class="col-date">${t.date||''}</td>
+      <td class="col-cat">${escapeHtml(t.category||'')}</td>
+      <td class="col-name" title="${escapeHtml(t.name||'')}">${escapeHtml(t.name||'')}</td>
+      <td class="right col-amt">${fmt3(t.amount_kd)}</td>
+      <td class="right col-actions"><button class="btn small ghost" type="button" data-edit data-id="${t.id}">Edit</button></td>
+    </tr>`;
+  }
+
+  function showMore(has){ if(!moreWrap) return; has?moreWrap.classList.add('show'):moreWrap.classList.remove('show'); }
+
+  async function load({append=false}={}){
+    if(state.loading) return; state.loading=true;
+    try{
+      const p=new URLSearchParams();
+      if(state.q) p.set('q',state.q);
+      if(state.cat) p.set('category',state.cat);
+      p.set('limit',String(state.limit));
+      p.set('offset',String(state.offset));
+      const res=await fetch('/api/transactions/search?'+p.toString(),{headers:{'Accept':'application/json'}});
+      const data=await res.json();
+      if(!res.ok) throw new Error(data.error||`HTTP ${res.status}`);
+      const rows=data.items||[];
+      if(!append) tbody.innerHTML='';
+      tbody.insertAdjacentHTML('beforeend', rows.map(rowHtml).join(''));
+      if(!rows.length && !append){
+        tbody.innerHTML=`<tr><td colspan="5"><div class="empty-state">No transactions match your filter.</div></td></tr>`;
+      }
+      state.hasMore=!!data.has_more; showMore(state.hasMore);
+    }catch(err){ console.error(err); showMore(false); }
+    finally{ state.loading=false; }
+  }
+
+  function resetAndLoad(){ state.offset=0; load({append:false}); }
+  qInput?.addEventListener('input',()=>{ state.q=(qInput.value||'').trim(); resetAndLoad(); });
+  catInput?.addEventListener('change',()=>{ state.cat=(catInput.value||'').trim(); resetAndLoad(); });
+  document.getElementById('txnClear')?.addEventListener('click',()=>{ if(qInput) qInput.value=''; if(catInput) catInput.value=''; state.q=''; state.cat=''; resetAndLoad(); });
+  btnMore?.addEventListener('click',()=>{ if(!state.hasMore || state.loading) return; state.offset+=state.limit; load({append:true}); setTimeout(()=>{ moreWrap?.scrollIntoView({behavior:'smooth',block:'nearest'}); },0); });
+  resetAndLoad();
+})();
+
+/* ---- Edit modal ---- */
+(function(){
+  const tbody=document.getElementById('txnTbody');
+  const bd=document.getElementById('editBackdrop');
+  const closeBtn=document.getElementById('editClose');
+  const cancelBtn=document.getElementById('editCancel');
+  const saveBtn=document.getElementById('editSave');
+  const errEl=document.getElementById('editErr');
+
+  const idEl=document.getElementById('editId');
+  const dateEl=document.getElementById('editDate');
+  const catEl=document.getElementById('editCategory');
+  const nameEl=document.getElementById('editName');
+  const amtEl=document.getElementById('editAmount');
+  const delForm=document.getElementById('editDeleteForm');
+
+  function open(){ bd.classList.add('open'); bd.setAttribute('aria-hidden','false'); }
+  function close(){ bd.classList.remove('open'); bd.setAttribute('aria-hidden','true'); errEl.style.display='none'; errEl.textContent=''; }
+
+  tbody.addEventListener('click',(e)=>{
+    const btn=e.target.closest('[data-edit]'); if(!btn) return;
+    const id=btn.getAttribute('data-id');
+    const tr=btn.closest('tr'); if(!tr) return;
+    idEl.value=id;
+    dateEl.value=tr.querySelector('.col-date')?.textContent.trim()||'';
+    catEl.value=tr.querySelector('.col-cat')?.textContent.trim()||'';
+    const nameCell=tr.querySelector('.col-name');
+    nameEl.value=nameCell?.getAttribute('title')||nameCell?.textContent.trim()||'';
+    amtEl.value=(tr.querySelector('.col-amt')?.textContent.replace(/[^\d.]/g,'')||'');
+    delForm.setAttribute('action', `/transactions/${id}/delete`);
+    open();
+  });
+
+  closeBtn.addEventListener('click',close);
+  cancelBtn.addEventListener('click',close);
+  bd.addEventListener('click',(e)=>{ if(e.target===bd) close(); });
+
+  delForm.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const ok = window.askConfirm ? await window.askConfirm("Delete this transaction?") : confirm("Delete this transaction?");
+    if(!ok) return;
+    try{
+      const res=await fetch(delForm.getAttribute('action'),{method:'POST'});
+      if(!res.ok) throw new Error(`HTTP ${res.status}`);
+      close();
+      const evt=new Event('click'); document.getElementById('txnClear')?.dispatchEvent(evt);
+    }catch(err){
+      errEl.textContent='Delete failed: '+(err.message||String(err)); errEl.style.display='block';
+    }
+  });
+
+  saveBtn.addEventListener('click', async ()=>{
+    const id=idEl.value;
+    const body={ date:dateEl.value, category:catEl.value.trim(), name:nameEl.value.trim(), amount_kd:amtEl.value };
+    if(!body.date || !body.category || !body.name || isNaN(parseFloat(body.amount_kd))){
+      errEl.textContent='Please fill all fields with valid values.'; errEl.style.display='block'; return;
+    }
+    saveBtn.disabled=true; saveBtn.textContent='Saving…';
+    try{
+      const res=await fetch(`/transactions/${id}/update`,{
+        method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json','X-Requested-With':'fetch'},
+        body:JSON.stringify(body)
+      });
+      const data=await res.json();
+      if(!res.ok || !data.ok) throw new Error(data.error||`HTTP ${res.status}`);
+      const tr=tbody.querySelector(`tr[data-id="${id}"]`);
+      if(tr){
+        tr.querySelector('.col-date').textContent=body.date;
+        tr.querySelector('.col-cat').textContent=body.category;
+        const nameCell=tr.querySelector('.col-name'); nameCell.textContent=body.name; nameCell.setAttribute('title',body.name);
+        tr.querySelector('.col-amt').textContent=fmt3(body.amount_kd);
+      }
+      close();
+    }catch(err){
+      errEl.textContent=err.message||String(err); errEl.style.display='block';
+    }finally{
+      saveBtn.disabled=false; saveBtn.textContent='Save';
+    }
+  });
+})();
+
+/* Auto-hide flashes */
+window.addEventListener('load',()=>{
+  const flashes=document.querySelectorAll('.flash'); if(!flashes.length) return;
+  setTimeout(()=>{ flashes.forEach(el=>{ el.classList.add('hide'); setTimeout(()=>el.remove(),300); }); },5000);
+});
+
+/* Close preview on backdrop click */
+document.getElementById('previewBackdrop').addEventListener('click',(e)=>{ if(e.target===e.currentTarget) closePreviewModal(); });
+
+/* ---------- Description suggestions (datalist + optional autofill) ---------- */
+(function(){
+  const dl = document.getElementById('desc-list');
+  if (!dl) return;
+
+  const cache = new Map();           // q -> items
+  const suggestMap = new Map();      // name -> category (for quick autofill)
 
   const escapeHtml = (s)=>String(s||'')
     .replace(/&/g,'&amp;').replace(/</g,'&lt;')
     .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-  const fmt3 = (n)=>(Number(n)||0).toFixed(3);
 
-  /* ---- Preview modal helpers ---- */
-  function openPreviewModal(){ const bd=document.getElementById('previewBackdrop'); bd.classList.add('open'); bd.setAttribute('aria-hidden','false'); }
-  function closePreviewModal(){ const bd=document.getElementById('previewBackdrop'); bd.classList.remove('open'); bd.setAttribute('aria-hidden','true'); }
-
-  function buildPreviewRow(r){
-    const tr=document.createElement('tr');
-    const amt=(r.amount_kd!==undefined && r.amount_kd!==null && String(r.amount_kd).trim()!=='') ? fmt3(r.amount_kd):'';
-    tr.innerHTML = `
-      <td><input type="date" name="date" value="${r.date||''}" /></td>
-      <td><input type="text" name="category" list="category-list" value="${escapeHtml(r.category||'')}" /></td>
-      <td><input type="text" name="name" list="desc-list" value="${escapeHtml(r.name||'')}" /></td>
-      <td class="right"><input type="number" step="0.001" min="0" name="amount_kd" value="${amt}" style="text-align:right;width:140px;" /></td>
-      <td class="right"><button type="button" class="btn small danger" data-del>Delete</button></td>`;
-    tr.addEventListener('input', updatePreviewCounts);
-    tr.addEventListener('change', updatePreviewCounts);
-    return tr;
+  function debounce(fn, ms){
+    let t; return (...args)=>{ clearTimeout(t); t=setTimeout(()=>fn(...args), ms); };
   }
 
-  function renderPreviewTable(rows, meta){
-    const tbody=document.getElementById('previewTbody');
-    const metaEl=document.getElementById('previewMeta');
-    const err=document.getElementById('previewErr');
-    tbody.innerHTML='';
-    rows.forEach(r=>tbody.appendChild(buildPreviewRow(r)));
-    err.style.display='none';
-    removedStack=[]; updatePreviewCounts();
+  function fillDatalist(items){
+    dl.innerHTML = items.map(it => `<option value="${escapeHtml(it.name)}"></option>`).join('');
+    suggestMap.clear();
+    items.forEach(it => { if (it && it.name) suggestMap.set(it.name, it.category || ''); });
   }
 
-  function rowFromTr(tr){
-    return {
-      date: tr.querySelector('input[name="date"]').value,
-      category: tr.querySelector('input[name="category"]').value.trim(),
-      name: tr.querySelector('input[name="name"]').value.trim(),
-      amount_kd: tr.querySelector('input[name="amount_kd"]').value
-    };
+  async function fetchSuggestions(q){
+    const key = q.toLowerCase();
+    if (cache.has(key)) { const items = cache.get(key); fillDatalist(items); return items; }
+    const res = await fetch('/api/descriptions?q='+encodeURIComponent(q)+'&limit=12', {headers:{Accept:'application/json'}});
+    const data = await res.json();
+    const items = (data && data.items) ? data.items : [];
+    cache.set(key, items);
+    fillDatalist(items);
+    return items;
   }
+  const debouncedFetch = debounce(fetchSuggestions, 120);
 
-  function validatePreviewRow(tr){
-    const d=tr.querySelector('input[name="date"]');
-    const c=tr.querySelector('input[name="category"]');
-    const n=tr.querySelector('input[name="name"]');
-    const a=tr.querySelector('input[name="amount_kd"]');
-    const val=parseFloat(a.value);
-    const ok=(!!d.value && !!c.value.trim() && !!n.value.trim() && !isNaN(val) && val>=0);
-    tr.classList.toggle('invalid', !ok); return ok;
-  }
+  // If the input value exactly matches a suggested name, set the category input/select.
+  function maybeAutofillCategory(descValue, categoryInputOrSelect){
+    if (!categoryInputOrSelect) return;
+    const cat = suggestMap.get(descValue);
+    if (!cat) return;
 
-  let removedStack=[];
-  function updatePreviewCounts(){
-    const tbody=document.getElementById('previewTbody');
-    const selCount=document.getElementById('selCount');
-    const removedBadge=document.getElementById('removedBadge');
-    const btnImport=document.getElementById('btnImport');
-    const rows=[...tbody.querySelectorAll('tr')];
-    const count=rows.length;
-    selCount.textContent=`${count} row${count===1?'':'s'} to import`;
-    const removed=removedStack.length;
-    removedBadge.style.display=removed?'inline-block':'none';
-    removedBadge.textContent=`${removed} removed`;
-    const allValid=count>0 && rows.every(validatePreviewRow);
-    btnImport.disabled=!allValid;
-    document.getElementById('btnUndo').disabled=(removed===0);
-  }
-
-  // Default date today for add form
-  (function(){
-    const el=document.getElementById('date');
-    if(el && !el.value){
-      const now=new Date(), mm=String(now.getMonth()+1).padStart(2,'0'), dd=String(now.getDate()).padStart(2,'0');
-      el.value=`${now.getFullYear()}-${mm}-${dd}`;
+    if (categoryInputOrSelect.tagName === 'SELECT'){
+      const sel = categoryInputOrSelect;
+      const found = [...sel.options].some(o => o.value.toLowerCase() === cat.toLowerCase());
+      if (!found){
+        const opt = document.createElement('option'); opt.value = cat; opt.textContent = cat;
+        sel.appendChild(opt);
+      }
+      sel.value = cat;
+      return;
     }
-  })();
+    if (categoryInputOrSelect.tagName === 'INPUT'){
+      categoryInputOrSelect.value = cat;
+    }
+  }
 
-  // Global confirm dialog for forms with data-confirm
-  function askConfirm(message){
-    return new Promise(resolve=>{
-      const bd=document.getElementById('confirmBackdrop');
-      const msg=document.getElementById('confirmMsg');
-      const ok=document.getElementById('confirmOk');
-      const cc=document.getElementById('confirmCancel');
-      msg.textContent=message||'Are you sure?';
-      function close(v){ bd.classList.remove('open'); bd.setAttribute('aria-hidden','true');
-        ok.removeEventListener('click',onOk); cc.removeEventListener('click',onCancel); bd.removeEventListener('click',onBd); resolve(v); }
-      function onOk(){close(true)} function onCancel(){close(false)} function onBd(e){ if(e.target===bd) close(false); }
-      ok.addEventListener('click',onOk); cc.addEventListener('click',onCancel); bd.addEventListener('click',onBd);
-      bd.classList.add('open'); bd.setAttribute('aria-hidden','false');
+  // Add form
+  const descAdd = document.getElementById('descInput');
+  const catAdd  = document.getElementById('category');
+  if (descAdd){
+    descAdd.addEventListener('input', () => {
+      const v = (descAdd.value||'').trim();
+      if (v.length >= 2) debouncedFetch(v);
+      maybeAutofillCategory(v, catAdd);
+    });
+    descAdd.addEventListener('focus', () => {
+      const v = (descAdd.value||'').trim();
+      if (v.length >= 2) debouncedFetch(v);
     });
   }
-  document.addEventListener('submit', async (e)=>{
-    const f=e.target.closest('form[data-confirm]'); if(!f) return;
-    if(f.dataset.confirmed==='1') return;
-    e.preventDefault();
-    const ok=await askConfirm(f.getAttribute('data-confirm')||'Are you sure?');
-    if(ok){ f.dataset.confirmed='1'; f.submit(); }
-  });
-
-  // Add Category inline
-  (function(){
-    const btn=document.getElementById('btn-add-cat'); if(!btn) return;
-    btn.addEventListener('click', async ()=>{
-      const input=document.getElementById('new-cat'); const name=(input.value||'').trim(); if(!name) return;
-      try{
-        const res=await fetch('/api/categories',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({name})});
-        if(!res.ok) throw new Error('Failed to add');
-        const cat=await res.json();
-        const sel=document.getElementById('category');
-        let opt=[...sel.options].find(o=>o.value.toLowerCase()===cat.name.toLowerCase());
-        if(!opt){ opt=document.createElement('option'); opt.value=cat.name; opt.textContent=cat.name; sel.appendChild(opt); }
-        sel.value=cat.name;
-        const tbody=document.getElementById('cat-tbody');
-        if(tbody && !tbody.querySelector(`[data-cat-row="${cat.id}"]`)){
-          const tr=document.createElement('tr'); tr.setAttribute('data-cat-row',cat.id);
-          tr.innerHTML=`<td class="col-name">${escapeHtml(cat.name)}</td>
-            <td class="right col-actions">
-              <form method="post" action="/categories/${cat.id}/delete" data-confirm="Delete category '${escapeHtml(cat.name)}'? This won't change existing transactions.">
-                <button class="btn small danger ghost" type="submit">Delete</button>
-              </form>
-            </td>`;
-          tbody.appendChild(tr);
-        }
-        input.value='';
-      }catch(e){ alert('Could not add category.'); console.error(e); }
-    });
-  })();
-
-  /* ---- CSV/XLSX Preview flow ---- */
-  (function(){
-    const form=document.getElementById('uploadForm'); if(!form) return;
-    const fileInput=document.getElementById('fileInput');
-    const errEl=document.getElementById('uploadErr');
-    const btnClose=document.getElementById('btnCloseModal');
-    const backdrop=document.getElementById('previewBackdrop');
-    const tbody=document.getElementById('previewTbody');
-
-    tbody.addEventListener('click',(e)=>{
-      const btn=e.target.closest('[data-del]'); if(!btn) return;
-      const tr=btn.closest('tr'); const rows=[...tbody.querySelectorAll('tr')]; const idx=rows.indexOf(tr);
-      removedStack.push({row:rowFromTr(tr),index:idx}); tr.remove(); updatePreviewCounts();
-    });
-    document.getElementById('btnUndo').addEventListener('click',()=>{
-      if(!removedStack.length) return;
-      const {row,index}=removedStack.pop(); const tr=buildPreviewRow(row);
-      const rows=[...tbody.querySelectorAll('tr')]; if(index>=0 && index<rows.length) rows[index].before(tr); else tbody.appendChild(tr);
-      updatePreviewCounts();
-    });
-    document.getElementById('btnReset').addEventListener('click',()=>renderPreviewTable(window.__previewRows,null));
-    document.getElementById('btnDownload').addEventListener('click',()=>{
-      const rows=[...tbody.querySelectorAll('tr')].map(rowFromTr);
-      if(!rows.length){ const pe=document.getElementById('previewErr'); pe.textContent='Nothing to download.'; pe.style.display='block'; return; }
-      const header=['date','category','name','amount_kd'];
-      const esc=s=>{ s=String(s??''); if(s.includes('"')) s=s.replace(/"/g,'""'); if(/[",\n\r]/.test(s)) s=`"${s}"`; return s; };
-      const lines=[header.join(',')];
-      rows.forEach(r=>lines.push([r.date,r.category,r.name,(Number(r.amount_kd)||0).toFixed(3)].map(esc).join(',')));
-      const blob=new Blob(["\uFEFF"+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
-      const url=URL.createObjectURL(blob); const ts=new Date(); const pad=n=>String(n).padStart(2,'0');
-      const fname=`expense-preview-${ts.getFullYear()}-${pad(ts.getMonth()+1)}-${pad(ts.getDate())}_${pad(ts.getHours())}${pad(ts.getMinutes())}.csv`;
-      const a=document.createElement('a'); a.href=url; a.download=fname; document.body.appendChild(a); a.click(); URL.revokeObjectURL(url); a.remove();
-    });
-
-    btnClose.addEventListener('click',closePreviewModal);
-    backdrop.addEventListener('click',e=>{ if(e.target===backdrop) closePreviewModal(); });
-
-    form.addEventListener('submit', async (e)=>{
-      if(!fileInput.files.length) return;
-      e.preventDefault();
-      errEl.style.display='none'; errEl.textContent='';
-      try{
-        const fd=new FormData(form);
-        const res=await fetch(form.action,{method:'POST',headers:{'Accept':'application/json','X-Requested-With':'fetch'},body:fd});
-        const ct=(res.headers.get('content-type')||'').toLowerCase();
-        let data;
-        if(ct.includes('application/json')) data=await res.json();
-        else{ const text=await res.text(); throw new Error(text.slice(0,300)||`HTTP ${res.status}`); }
-        if(!res.ok || !data.ok) throw new Error(data.error||`HTTP ${res.status}`);
-
-        window.__previewRows=data.preview_rows||data.rows||[];
-        renderPreviewTable(window.__previewRows,{skipped:data.skipped,capped:data.capped});
-        openPreviewModal();
-      }catch(err){
-        errEl.textContent = (err && err.message) ? err.message : String(err);
-        errEl.style.display = 'inline';
-      }
-    });
-
-    document.getElementById('btnImport').addEventListener('click', async ()=>{
-      const pe=document.getElementById('previewErr');
-      const tbody=document.getElementById('previewTbody');
-      const trs=[...tbody.querySelectorAll('tr')];
-      if(!trs.length){ pe.textContent='No rows to import.'; pe.style.display='block'; return; }
-      if(!trs.every(validatePreviewRow)){ pe.textContent='Please fix highlighted rows before importing.'; pe.style.display='block'; return; }
-
-      const rows = trs.map(rowFromTr);
-      const btn = document.getElementById('btnImport');
-      btn.disabled=true; btn.textContent='Importing...';
-      try{
-        const source_messages=(window.__previewRows||[])
-          .filter(r=>r.msg_hash)
-          .map(({msg_hash,sender,raw,uts})=>({msg_hash,sender,raw,uts,is_expense:true}));
-        const res=await fetch('/transactions/import-commit',{
-          method:'POST',
-          headers:{'Content-Type':'application/json','Accept':'application/json','X-Requested-With':'fetch'},
-          body:JSON.stringify({rows,source_messages})
-        });
-        const data=await res.json();
-        if(!res.ok || !data.ok) throw new Error(data.error||`HTTP ${res.status}`);
-        closePreviewModal(); location.reload();
-      }catch(err){
-        pe.textContent='Import failed: '+(err.message||String(err));
-        pe.style.display='block';
-      }finally{
-        btn.disabled=false; btn.textContent='Approve & Import';
-      }
-    });
-  })();
-
-  /* ---- Messages → Preview ---- */
-  (function(){
-    const btn=document.getElementById('btnMsgPreview'); if(!btn) return;
-    const senderEl=document.getElementById('msgSender');
-    const sinceEl=document.getElementById('msgSince');
-    const limitEl=document.getElementById('msgLimit');
-    const msgErr=document.getElementById('msgErr');
-
-    (function initSince(){
-      if(!sinceEl.value){
-        const now=new Date(); const weekAgo=new Date(now.getFullYear(),now.getMonth(),now.getDate()-7);
-        const mm=String(weekAgo.getMonth()+1).padStart(2,'0'); const dd=String(weekAgo.getDate()).padStart(2,'0');
-        sinceEl.value=`${weekAgo.getFullYear()}-${mm}-${dd}`;
-      }
-    })();
-
-    function params(opts={}){
-      const p=new URLSearchParams();
-      const sender=(senderEl.value||'KFH').trim();
-      const since= Object.prototype.hasOwnProperty.call(opts,'since') ? opts.since : (sinceEl.value||'').trim();
-      const limit=parseInt(limitEl.value||'50',10);
-      if(sender) p.set('sender',sender);
-      if(since)  p.set('since',since);
-      if(Number.isFinite(limit)&&limit>0) p.set('limit',String(limit));
-      if(opts.maxFetch) p.set('max_fetch',String(opts.maxFetch));
-      return p;
-    }
-
-    btn.addEventListener('click', async ()=>{
-      msgErr.style.display='none'; msgErr.textContent='';
-      btn.disabled=true; btn.textContent='Fetching…';
-      async function load(p, note){
-        const res=await fetch('/messages/preview?'+p.toString(),{headers:{'Accept':'application/json','X-Requested-With':'fetch'}});
-        const data=await res.json();
-        if(!res.ok || !data.ok) throw new Error(data.error||`HTTP ${res.status}`);
-        const rows=data.rows||[];
-        if(!rows.length) return false;
-        window.__previewRows=rows;
-        renderPreviewTable(window.__previewRows,null);
-        openPreviewModal(); return true;
-      }
-      try{
-        if(await load(params(),'from Messages')) return;
-        const maxFetch=Math.max((parseInt(limitEl.value||'50',10)||50)*5,2000);
-        if(await load(params({since:'',maxFetch}),)) return;
-        msgErr.textContent='No rows found. Try clearing “Since”, increasing Limit, or opening the KFH conversation in Messages to pull more history locally.';
-        msgErr.style.display='inline';
-      }catch(err){
-        msgErr.textContent=err.message||String(err);
-        msgErr.style.display='inline';
-      }finally{
-        btn.disabled=false; btn.textContent='Preview from Messages';
-      }
-    });
-  })();
-
-  /* ---- Transactions table ---- */
-  (function(){
-    const tbody=document.getElementById('txnTbody'); if(!tbody) return;
-    const btnMore=document.getElementById('btnMore'); const moreWrap=document.getElementById('moreWrap');
-    const qInput=document.getElementById('txnSearch'); const catInput=document.getElementById('txnFilterCat');
-
-    const state={q:'',cat:'',limit:10,offset:0,loading:false,hasMore:false};
-
-    function rowHtml(t){
-      return `<tr data-id="${t.id}">
-        <td class="col-date">${t.date||''}</td>
-        <td class="col-cat">${escapeHtml(t.category||'')}</td>
-        <td class="col-name" title="${escapeHtml(t.name||'')}">${escapeHtml(t.name||'')}</td>
-        <td class="right col-amt">${fmt3(t.amount_kd)}</td>
-        <td class="right col-actions"><button class="btn small ghost" type="button" data-edit data-id="${t.id}">Edit</button></td>
-      </tr>`;
-    }
-
-    function showMore(has){ if(!moreWrap) return; has?moreWrap.classList.add('show'):moreWrap.classList.remove('show'); }
-
-    async function load({append=false}={}){
-      if(state.loading) return; state.loading=true;
-      try{
-        const p=new URLSearchParams();
-        if(state.q) p.set('q',state.q);
-        if(state.cat) p.set('category',state.cat);
-        p.set('limit',String(state.limit));
-        p.set('offset',String(state.offset));
-        const res=await fetch('/api/transactions/search?'+p.toString(),{headers:{'Accept':'application/json'}});
-        const data=await res.json();
-        if(!res.ok) throw new Error(data.error||`HTTP ${res.status}`);
-        const rows=data.items||[];
-        if(!append) tbody.innerHTML='';
-        tbody.insertAdjacentHTML('beforeend', rows.map(rowHtml).join(''));
-        if(!rows.length && !append){
-          tbody.innerHTML=`<tr><td colspan="5"><div class="empty-state">No transactions match your filter.</div></td></tr>`;
-        }
-        state.hasMore=!!data.has_more; showMore(state.hasMore);
-      }catch(err){ console.error(err); showMore(false); }
-      finally{ state.loading=false; }
-    }
-
-    function resetAndLoad(){ state.offset=0; load({append:false}); }
-    qInput?.addEventListener('input',()=>{ state.q=(qInput.value||'').trim(); resetAndLoad(); });
-    catInput?.addEventListener('change',()=>{ state.cat=(catInput.value||'').trim(); resetAndLoad(); });
-    document.getElementById('txnClear')?.addEventListener('click',()=>{ if(qInput) qInput.value=''; if(catInput) catInput.value=''; state.q=''; state.cat=''; resetAndLoad(); });
-    btnMore?.addEventListener('click',()=>{ if(!state.hasMore || state.loading) return; state.offset+=state.limit; load({append:true}); setTimeout(()=>{ moreWrap?.scrollIntoView({behavior:'smooth',block:'nearest'}); },0); });
-    resetAndLoad();
-  })();
 
   // Edit modal
-  (function(){
-    const tbody=document.getElementById('txnTbody');
-    const bd=document.getElementById('editBackdrop');
-    const closeBtn=document.getElementById('editClose');
-    const cancelBtn=document.getElementById('editCancel');
-    const saveBtn=document.getElementById('editSave');
-    const errEl=document.getElementById('editErr');
-
-    const idEl=document.getElementById('editId');
-    const dateEl=document.getElementById('editDate');
-    const catEl=document.getElementById('editCategory');
-    const nameEl=document.getElementById('editName');
-    const amtEl=document.getElementById('editAmount');
-    const delForm=document.getElementById('editDeleteForm');
-
-    function open(){ bd.classList.add('open'); bd.setAttribute('aria-hidden','false'); }
-    function close(){ bd.classList.remove('open'); bd.setAttribute('aria-hidden','true'); errEl.style.display='none'; errEl.textContent=''; }
-
-    tbody.addEventListener('click',(e)=>{
-      const btn=e.target.closest('[data-edit]'); if(!btn) return;
-      const id=btn.getAttribute('data-id');
-      const tr=btn.closest('tr'); if(!tr) return;
-      idEl.value=id;
-      dateEl.value=tr.querySelector('.col-date')?.textContent.trim()||'';
-      catEl.value=tr.querySelector('.col-cat')?.textContent.trim()||'';
-      const nameCell=tr.querySelector('.col-name');
-      nameEl.value=nameCell?.getAttribute('title')||nameCell?.textContent.trim()||'';
-      amtEl.value=(tr.querySelector('.col-amt')?.textContent.replace(/[^\d.]/g,'')||'');
-      delForm.setAttribute('action', `/transactions/${id}/delete`);
-      open();
+  const editName = document.getElementById('editName');
+  const editCat  = document.getElementById('editCategory');
+  if (editName){
+    editName.addEventListener('input', () => {
+      const v = (editName.value||'').trim();
+      if (v.length >= 2) debouncedFetch(v);
+      maybeAutofillCategory(v, editCat);
     });
-
-    closeBtn.addEventListener('click',close);
-    cancelBtn.addEventListener('click',close);
-    bd.addEventListener('click',(e)=>{ if(e.target===bd) close(); });
-
-    delForm.addEventListener('submit', async (e)=>{
-      e.preventDefault();
-      const ok = window.askConfirm ? await window.askConfirm("Delete this transaction?") : confirm("Delete this transaction?");
-      if(!ok) return;
-      try{
-        const res=await fetch(delForm.getAttribute('action'),{method:'POST'});
-        if(!res.ok) throw new Error(`HTTP ${res.status}`);
-        close();
-        const evt=new Event('click'); document.getElementById('txnClear')?.dispatchEvent(evt);
-      }catch(err){
-        errEl.textContent='Delete failed: '+(err.message||String(err)); errEl.style.display='block';
-      }
+    editName.addEventListener('focus', () => {
+      const v = (editName.value||'').trim();
+      if (v.length >= 2) debouncedFetch(v);
     });
+  }
 
-    saveBtn.addEventListener('click', async ()=>{
-      const id=idEl.value;
-      const body={ date:dateEl.value, category:catEl.value.trim(), name:nameEl.value.trim(), amount_kd:amtEl.value };
-      if(!body.date || !body.category || !body.name || isNaN(parseFloat(body.amount_kd))){
-        errEl.textContent='Please fill all fields with valid values.'; errEl.style.display='block'; return;
-      }
-      saveBtn.disabled=true; saveBtn.textContent='Saving…';
-      try{
-        const res=await fetch(`/transactions/${id}/update`,{
-          method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json','X-Requested-With':'fetch'},
-          body:JSON.stringify(body)
-        });
-        const data=await res.json();
-        if(!res.ok || !data.ok) throw new Error(data.error||`HTTP ${res.status}`);
-        const tr=tbody.querySelector(`tr[data-id="${id}"]`);
-        if(tr){
-          tr.querySelector('.col-date').textContent=body.date;
-          tr.querySelector('.col-cat').textContent=body.category;
-          const nameCell=tr.querySelector('.col-name'); nameCell.textContent=body.name; nameCell.setAttribute('title',body.name);
-          tr.querySelector('.col-amt').textContent=fmt3(body.amount_kd);
-        }
-        close();
-      }catch(err){
-        errEl.textContent=err.message||String(err); errEl.style.display='block';
-      }finally{
-        saveBtn.disabled=false; saveBtn.textContent='Save';
-      }
+  // Preview modal rows (delegate)
+  const prevBody = document.getElementById('previewTbody');
+  if (prevBody){
+    prevBody.addEventListener('input', (e)=>{
+      const el = e.target && e.target.closest('input[name="name"]');
+      if (!el) return;
+      const v = (el.value||'').trim();
+      if (v.length >= 2) debouncedFetch(v);
+      const catEl = el.closest('tr')?.querySelector('input[name="category"]');
+      maybeAutofillCategory(v, catEl);
     });
-  })();
-
-  // Auto-hide flashes
-  window.addEventListener('load',()=>{
-    const flashes=document.querySelectorAll('.flash'); if(!flashes.length) return;
-    setTimeout(()=>{ flashes.forEach(el=>{ el.classList.add('hide'); setTimeout(()=>el.remove(),300); }); },5000);
-  });
-
-  // Close preview on clicking its backdrop
-  document.getElementById('previewBackdrop').addEventListener('click',(e)=>{ if(e.target===e.currentTarget) closePreviewModal(); });
-
-  /* ---------- Description suggestions (datalist + optional autofill category) ---------- */
-  (function(){
-    const dl = document.getElementById('desc-list');
-    if (!dl) return;
-
-    const cache = new Map();           // q -> items
-    const suggestMap = new Map();      // name -> category (for quick autofill)
-
-    const escapeHtml = (s)=>String(s||'')
-      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
-      .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-
-    function debounce(fn, ms){
-      let t; return (...args)=>{ clearTimeout(t); t=setTimeout(()=>fn(...args), ms); };
-    }
-
-    function fillDatalist(items){
-      dl.innerHTML = items.map(it => `<option value="${escapeHtml(it.name)}"></option>`).join('');
-      suggestMap.clear();
-      items.forEach(it => { if (it && it.name) suggestMap.set(it.name, it.category || ''); });
-    }
-
-    async function fetchSuggestions(q){
-      const key = q.toLowerCase();
-      if (cache.has(key)) { const items = cache.get(key); fillDatalist(items); return items; }
-      const res = await fetch('/api/descriptions?q='+encodeURIComponent(q)+'&limit=12', {headers:{Accept:'application/json'}});
-      const data = await res.json();
-      const items = (data && data.items) ? data.items : [];
-      cache.set(key, items);
-      fillDatalist(items);
-      return items;
-    }
-    const debouncedFetch = debounce(fetchSuggestions, 120);
-
-    // If the input value exactly matches a suggested name, set the category input/select.
-    function maybeAutofillCategory(descValue, categoryInputOrSelect){
-      if (!categoryInputOrSelect) return;
-      const cat = suggestMap.get(descValue);
-      if (!cat) return;
-
-      // If it's a <select>, set value (and add option if missing)
-      if (categoryInputOrSelect.tagName === 'SELECT'){
-        const sel = categoryInputOrSelect;
-        const found = [...sel.options].some(o => o.value.toLowerCase() === cat.toLowerCase());
-        if (!found){
-          const opt = document.createElement('option'); opt.value = cat; opt.textContent = cat;
-          sel.appendChild(opt);
-        }
-        sel.value = cat;
-        return;
-      }
-
-      // If it's an <input>, just set the value
-      if (categoryInputOrSelect.tagName === 'INPUT'){
-        categoryInputOrSelect.value = cat;
-      }
-    }
-
-    // ---- Wire: Add form ----
-    const descAdd = document.getElementById('descInput');         // the Description <input> you added
-    const catAdd  = document.getElementById('category');           // the Category <select>
-    if (descAdd){
-      descAdd.addEventListener('input', () => {
-        const v = (descAdd.value||'').trim();
-        if (v.length >= 2) debouncedFetch(v);
-        maybeAutofillCategory(v, catAdd);
-      });
-      descAdd.addEventListener('focus', () => {
-        const v = (descAdd.value||'').trim();
-        if (v.length >= 2) debouncedFetch(v);
-      });
-    }
-
-    // ---- Wire: Edit modal ----
-    const editName = document.getElementById('editName');
-    const editCat  = document.getElementById('editCategory');
-    if (editName){
-      editName.addEventListener('input', () => {
-        const v = (editName.value||'').trim();
-        if (v.length >= 2) debouncedFetch(v);
-        maybeAutofillCategory(v, editCat);
-      });
-      editName.addEventListener('focus', () => {
-        const v = (editName.value||'').trim();
-        if (v.length >= 2) debouncedFetch(v);
-      });
-    }
-
-    // ---- Wire: Preview modal rows (delegate on tbody) ----
-    const prevBody = document.getElementById('previewTbody');
-    if (prevBody){
-      prevBody.addEventListener('input', (e)=>{
-        const el = e.target && e.target.closest('input[name="name"]');
-        if (!el) return;
-        const v = (el.value||'').trim();
-        if (v.length >= 2) debouncedFetch(v);
-        // Autofill the category input in the same row (that one is an <input>, not a <select>)
-        const catEl = el.closest('tr')?.querySelector('input[name="category"]');
-        maybeAutofillCategory(v, catEl);
-      });
-      prevBody.addEventListener('focusin', (e)=>{
-        const el = e.target && e.target.closest('input[name="name"]');
-        if (!el) return;
-        const v = (el.value||'').trim();
-        if (v.length >= 2) debouncedFetch(v);
-      });
-    }
-  })();
+    prevBody.addEventListener('focusin', (e)=>{
+      const el = e.target && e.target.closest('input[name="name"]');
+      if (!el) return;
+      const v = (el.value||'').trim();
+      if (v.length >= 2) debouncedFetch(v);
+    });
+  }
+})();
 </script>
 {% endblock %}

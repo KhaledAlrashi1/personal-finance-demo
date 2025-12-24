@@ -93,6 +93,7 @@
 </style>
 {% endblock %}
 
+
 {% block content %}
 <section class="hero" style="margin:8px 0 14px;">
   <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
@@ -101,10 +102,6 @@
       <p>Track and manage your spending limits</p>
     </div>
     <div class="toolbar">
-      <button id="bgExport" class="btn ghost">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.59l3.3-3.3 1.4 1.42L12 17.41l-4.7-4.7 1.4-1.42 3.3 3.3V3h2zM5 19h14v2H5z"/></svg>
-        Export
-      </button>
       <button class="btn purple" type="button" data-open-bgt>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2z"/></svg>
         Add Budget
@@ -116,7 +113,7 @@
 <!-- KPI (this month) -->
 <section class="kpi-hero card" aria-label="Total budget summary">
   <div class="kpi-left" style="flex:1">
-    <div class="label">Total Budget (This Month)</div>
+    <div class="label">Total Budget — <span id="kpiMonth">—</span></div>
     <div class="stat" id="kpiBudget">KD 0.000</div>
     <div class="row">
       <span>Spent: <span class="muted-strong" id="kpiSpent">KD 0.000</span></span>
@@ -140,7 +137,7 @@
 <!-- Chart -->
 <section class="card" style="margin-top:14px;">
   <h2>Budget vs Spending Overview</h2>
-  <div id="chart-empty" class="empty-state" hidden>No budgets yet for this month.</div>
+  <div id="chart-empty" class="empty-state" hidden>No budgets yet.</div>
   <canvas id="bgChart" height="80" aria-label="Budget vs Spending per category" role="img"></canvas>
 </section>
 
@@ -243,6 +240,48 @@
     return data.items || [];
   }
 
+  // Single-step previous month helper: "YYYY-MM" -> previous "YYYY-MM"
+  function prevMonthYM(ym){
+    const [y,m]=ym.split('-').map(Number);
+    const d = new Date(y, m-2, 1); // month-1 (0-based), then -1
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  }
+
+  // Find most recent budgets BEFORE a given month
+  async function findMostRecentBudgetsBefore(ym, maxLookback=12){
+    let probe = prevMonthYM(ym);
+    for (let i=0;i<maxLookback;i++){
+      const items = await apiGetBudgets(probe).catch(()=>[]);
+      if (items && items.length) return { month: probe, items };
+      probe = prevMonthYM(probe);
+    }
+    return { month: null, items: [] };
+  }
+
+  /**
+   * Ensure budgets exist for `ym`. If not:
+   *  - look back up to 12 months for the last defined budgets
+   *  - copy & save them into `ym`
+   * Returns the budgets for `ym` after seeding (or empty if nothing to seed).
+   */
+  async function ensureBudgetsForMonth(ym){
+    let items = await apiGetBudgets(ym).catch(()=>[]);
+    if (items && items.length) return items;
+
+    const fallback = await findMostRecentBudgetsBefore(ym, 12);
+    if (!fallback.items.length) return [];
+
+    // Normalize copy (only category + amount_kd)
+    const cloned = fallback.items.map(b=>({
+      category: b.category,
+      amount_kd: b.amount_kd
+    }));
+
+    // Persist the clone into the target month
+    await apiSaveBudgets(ym, cloned);
+    return await apiGetBudgets(ym);
+  }
+
   async function loadBudgetsFor(ym){
     budgetsMonth = await apiGetBudgets(ym);
     return budgetsMonth;
@@ -270,6 +309,7 @@
   const monthKey=(d)=> `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
   const now = new Date(); const CURRENT_YM = monthKey(now);
   const isIncome = (cat) => /^income(?::|$)/i.test(String(cat||'').trim());
+  const labelForYM = (ym) => (ym === CURRENT_YM ? 'This Month' : ym);
 
   let allTxns=[], spentByCatMonth={}, bgChart=null;
 
@@ -309,11 +349,16 @@
     const spentMap = spentByCatMonth[ym] || {};
     const totalSpent = Object.values(spentMap).reduce((s,v)=> s+(+v||0),0);
     const pct = totalBudget>0 ? Math.min(100, (totalSpent/totalBudget)*100) : 0;
-    $('kpiBudget').textContent = `KD ${fmt(totalBudget)}`;
-    $('kpiSpent').textContent  = `KD ${fmt(totalSpent)}`;
-    $('kpiRemain').textContent = `KD ${fmt(totalBudget-totalSpent)}`;
-    $('kpiBar').style.width = `${pct}%`;
-    $('kpiPct').textContent = `${(totalBudget>0? (totalSpent/totalBudget*100):0).toFixed(1)}% of budget used`;
+
+    // dynamic month label
+    const kpiMonthEl = document.getElementById('kpiMonth');
+    if (kpiMonthEl) kpiMonthEl.textContent = labelForYM(ym);
+
+    document.getElementById('kpiBudget').textContent = `KD ${fmt(totalBudget)}`;
+    document.getElementById('kpiSpent').textContent  = `KD ${fmt(totalSpent)}`;
+    document.getElementById('kpiRemain').textContent = `KD ${fmt(totalBudget-totalSpent)}`;
+    document.getElementById('kpiBar').style.width = `${pct}%`;
+    document.getElementById('kpiPct').textContent = `${(totalBudget>0? (totalSpent/totalBudget*100):0).toFixed(1)}% of budget used`;
   }
 
 /* ---------- Risk KPI computation & rendering ---------- */
@@ -363,7 +408,7 @@ function pickAtRisk(rows){
     if(picks.length === 0){
       wrap.innerHTML = `<div class="kpi-risk">
         <div class="head"><div class="cat">All Good 🎉</div><span class="badge">Healthy</span></div>
-        <div class="sub">No categories are near or over their budget this month.</div>
+        <div class="sub">No categories are near or over budget.</div>
       </div>`;
       return;
     }
@@ -479,14 +524,18 @@ function pickAtRisk(rows){
   function fillTable(ym){
     const q = ($('q')?.value || '').trim().toLowerCase();
     const range = ($('range')?.value || 'month');
-    const budgets = budgetsMonth.map((b, i) => ({ ...b, _i: i })).sort((a,b)=> (a.category||'').localeCompare(b.category||''));    
-    const spentMapMonth = spentByCatMonth[ym] || {};
+    const budgets = budgetsMonth
+      .map((b, i) => ({ ...b, _i: i }))
+      .sort((a,b)=> (a.category||'').localeCompare(b.category||''));    
 
-    // Optionally allow "last N days" spend in table view
+    // Build the spend map for the selected range
+    const spentMapMonth = spentByCatMonth[ym] || {};
     let rangeSpentMap = spentMapMonth;
     if (range !== 'month') {
       const days = range==='all' ? Infinity : Number(range);
-      const from = range==='all' ? '0000-00-00' : (()=>{ const d=new Date(); d.setDate(d.getDate()-days); return d.toISOString().slice(0,10); })();
+      const from = range==='all'
+        ? '0000-00-00'
+        : (()=>{ const d=new Date(); d.setDate(d.getDate()-days); return d.toISOString().slice(0,10); })();
       const tmp={};
       for(const t of allTxns){
         if(isIncome(t.category)) continue;
@@ -505,9 +554,10 @@ function pickAtRisk(rows){
       return;
     }
 
+    // Build rows
     const rows = budgets
       .filter(b => !q || (b.category||'').toLowerCase().includes(q))
-      .map((b, idx)=>{
+      .map(b=>{
         const cat = b.category || 'Uncategorized';
         const allocated = +b.amount_kd || 0;
         const spent = +rangeSpentMap[cat] || 0;
@@ -521,6 +571,13 @@ function pickAtRisk(rows){
       tb.innerHTML = '<tr><td colspan="6"><div class="empty-state">No categories match your search.</div></td></tr>';
       return;
     }
+
+    // ✨ NEW: rank by Remaining (overspent first), then by higher % used, then by name
+    rows.sort((a,b)=>{
+      if (a.remaining !== b.remaining) return a.remaining - b.remaining; // negative first
+      if (b.pct !== a.pct) return b.pct - a.pct;                         // tie-break
+      return a.cat.localeCompare(b.cat);
+    });
 
     const html = rows.map(r=>`
       <tr>
@@ -648,7 +705,10 @@ function pickAtRisk(rows){
 
   /* ---------- Page init / refresh ---------- */
   async function refresh(){
-    await loadBudgetsFor(CURRENT_YM);
+    // Make sure CURRENT_YM has budgets (auto-seed from latest prior month if empty)
+    budgetsMonth = await ensureBudgetsForMonth(CURRENT_YM);
+
+    // Proceed as before
     computeSpentPerCategory(CURRENT_YM);
     renderKPI(CURRENT_YM);
     renderRiskKPIs(CURRENT_YM);

@@ -39,7 +39,7 @@ def create_app():
     app.config["APP_DISPLAY_NAME"] = APP_DISPLAY_NAME
 
     # SQLite by default; change DATABASE_URL env var if needed
-    app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL", "sqlite:///demo.db")
+    app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL", "sqlite:///expenses.db")
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-secret-change-me")
     app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024  # 12 MB uploads
@@ -1263,10 +1263,7 @@ def register_routes(app: Flask) -> None:
         items = suggest_descriptions(q, limit=limit) if q else []
         return jsonify({"ok": True, "items": items})
         
-    @app.route("/debug/txn-count")
-    def debug_txn_count():
-        result = db.session.execute("SELECT COUNT(*) FROM transactions").scalar()
-        return f"Transactions in DB: {result}"
+
 
 # -----------------------------------------------------------------------------
 # CLI helpers (init DB, seed sample data)
@@ -1425,4 +1422,4 @@ app = create_app()
 
 if __name__ == "__main__":
     # For dev; production should use a WSGI server
-    app.run(debug=True, host="127.0.0.1", port=5002)  # nosec B104
+    app.run(debug=True, host="127.0.0.1", port=5001)  # nosec B104
