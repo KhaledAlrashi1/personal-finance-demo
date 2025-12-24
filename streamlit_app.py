@@ -583,25 +583,25 @@ def main() -> None:
     conn = get_conn(str(DB_PATH))
     init_db(conn)
 
-    # Demo control
-    with st.sidebar:
-        st.header("Navigation")
-        page = st.radio("Go to", ["Dashboard", "Transactions", "Income", "Expenses", "Budget"], index=0)
-        st.divider()
-        st.caption("Demo data")
-        if st.button("Seed demo data (only if DB empty)"):
-            seed_demo_if_empty(conn)
-            st.success("Seed check complete.")
-            st.rerun()
-        if st.button("Reset demo data (danger)"):
-            # wipe transactions + budgets + categories, then reseed
-            exec_script(conn, "DELETE FROM budgets; DELETE FROM categories; DELETE FROM transactions;")
-            seed_demo_if_empty(conn)
-            st.warning("DB reset and reseeded.")
-            st.rerun()
+    # # Demo control
+    # with st.sidebar:
+    #     st.header("Navigation")
+    #     page = st.radio("Go to", ["Dashboard", "Transactions", "Income", "Expenses", "Budget"], index=0)
+    #     st.divider()
+    #     st.caption("Demo data")
+    #     if st.button("Seed demo data (only if DB empty)"):
+    #         seed_demo_if_empty(conn)
+    #         st.success("Seed check complete.")
+    #         st.rerun()
+    #     if st.button("Reset demo data (danger)"):
+    #         # wipe transactions + budgets + categories, then reseed
+    #         exec_script(conn, "DELETE FROM budgets; DELETE FROM categories; DELETE FROM transactions;")
+    #         seed_demo_if_empty(conn)
+    #         st.warning("DB reset and reseeded.")
+    #         st.rerun()
 
-    # Auto-seed on first run, if seed file is present.
-    seed_demo_if_empty(conn)
+    # # Auto-seed on first run, if seed file is present.
+    # seed_demo_if_empty(conn)
 
     if page == "Dashboard":
         page_dashboard(conn)
