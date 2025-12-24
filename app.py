@@ -32,14 +32,19 @@ except Exception:  # pragma: no cover
 # -----------------------------------------------------------------------------
 load_dotenv()  # loads .env if present
 
-APP_DISPLAY_NAME = "Personal Finance"
+APP_DISPLAY_NAME = "Dinar Track"
 
 def create_app():
     app = Flask(__name__)
     app.config["APP_DISPLAY_NAME"] = APP_DISPLAY_NAME
 
     # SQLite by default; change DATABASE_URL env var if needed
-    app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL", "sqlite:///expenses.db")
+    # app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL", "sqlite:///expenses.db")
+    uri = os.getenv("DATABASE_URL", "sqlite:///expenses.db")
+    if uri.startswith("postgres://"):
+        uri = uri.replace("postgres://", "postgresql://", 1)
+    app.config["SQLALCHEMY_DATABASE_URI"] = uri
+    
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-secret-change-me")
     app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024  # 12 MB uploads
