@@ -603,16 +603,16 @@ def main() -> None:
     # # Auto-seed on first run, if seed file is present.
     # seed_demo_if_empty(conn)
 
-    if page == "Dashboard":
-        page_dashboard(conn)
-    elif page == "Transactions":
-        page_transactions(conn)
-    elif page == "Income":
-        page_income(conn)
-    elif page == "Expenses":
-        page_expenses(conn)
-    elif page == "Budget":
-        page_budget(conn)
+    # if page == "Dashboard":
+    #     page_dashboard(conn)
+    # elif page == "Transactions":
+    #     page_transactions(conn)
+    # elif page == "Income":
+    #     page_income(conn)
+    # elif page == "Expenses":
+    #     page_expenses(conn)
+    # elif page == "Budget":
+    #     page_budget(conn)
 
 
 if __name__ == "__main__":
